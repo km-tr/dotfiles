@@ -70,6 +70,7 @@ for src in "$ai"/launchd/*.plist; do
   [ "$label" != com.kmtr.codex-update ] || continue
   dst=~/Library/LaunchAgents/$label.plist
   if ! cmp -s "$src" "$dst"; then
+    mkdir -p ~/Library/LaunchAgents
     cp "$src" "$dst"
     launchctl bootout "gui/$uid/$label" 2>/dev/null || true
   fi
