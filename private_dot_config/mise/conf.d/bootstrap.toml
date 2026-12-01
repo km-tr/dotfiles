@@ -20,6 +20,7 @@ url = "https://github.com/km-tr/docs.git"
 "~/.claude/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/claude-settings.json", merge = true }
 "~/.codex/config.toml/ai-config" = { source = "~/hoge/ai-config/.agents/settings/codex-config.toml", merge = true }
 "~/.pi/agent/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/pi-settings.json", merge = true }
+"~/.pi/agent/sandbox.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/pi-sandbox.json", merge = true }
 "~/.config/ccstatusline/settings.json" = { source = "~/hoge/ai-config/.agents/settings/ccstatusline.json", mode = "symlink" }
 
 # repos の clone より前に Homebrew・gh を揃え、private の docs を gh の認証で clone できるようにする

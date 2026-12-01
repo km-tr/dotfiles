@@ -16,6 +16,7 @@ pairs = [
     (".agents/settings/claude-settings.json", f"{home}/.claude/settings.json"),
     (".agents/settings/codex-config.toml", f"{home}/.codex/config.toml"),
     (".agents/settings/pi-settings.json", f"{home}/.pi/agent/settings.json"),
+    (".agents/settings/pi-sandbox.json", f"{home}/.pi/agent/sandbox.json"),
 ]
 
 def capture(src, live):
