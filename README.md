@@ -6,7 +6,7 @@
 |---|---|
 | `.zshrc`、`.gitconfig`、`.Brewfile`、mise の設定 | chezmoi（このリポジトリ） |
 | CLI、アプリ、App Store アプリ | Homebrew（`~/.Brewfile`） |
-| 版を固定する開発ツール（Node、Bun、pnpm、APM） | mise（`~/.config/mise/config.toml`） |
+| 開発ツールのバージョン（Node、Bun、pnpm、APM） | mise（`~/.config/mise/config.toml`） |
 | Homebrew の導入、ai-config と docs の取得、AI 設定の symlink、plugin と LaunchAgent | mise bootstrap（`~/.config/mise/conf.d/bootstrap.toml`） |
 | 署名鍵と SSH の push | マシンごとの `~/.gitconfig.local`（管理外） |
 
@@ -100,7 +100,7 @@ ssh -T git@github.com            # "successfully authenticated" と出る
 新しいターミナルを開いて、次を確かめる。
 
 ```sh
-apm --version                   # 0.34.0
+apm --version                   # mise の config.toml にある APM のバージョン
 git -C ~/docs fetch             # private リポジトリに HTTPS でつながる
 ls -l ~/.claude/CLAUDE.md       # ai-config への symlink
 ```
@@ -112,7 +112,7 @@ ls -l ~/.claude/CLAUDE.md       # ai-config への symlink
 | ローカルで編集した設定を反映する | `chezmoi apply` |
 | 別の Mac での変更を取り込む | `msync`（下の「Mac の間の同期」） |
 | アプリや CLI を入れた・消した後に Brewfile へ反映する | `bbd` の後に `chezmoi re-add ~/.Brewfile` してコミット |
-| mise のツールを更新して dotfiles へ反映する | `mup`（更新、`chezmoi re-add`、push まで。APM は 0.34.0 のまま） |
+| mise のツールを更新して dotfiles へ反映する | `mup`（APM を含むツールの更新、`chezmoi re-add`、push まで） |
 | Claude・Codex・Pi の設定を各 Mac で変えた値を ai-config に戻す | `settings-capture`（ai-config の `.agents/settings/` にあるキーだけを書き戻し、差分を見せて止まる。コミットと push は手で行う） |
 | ai-config の APM のスキルを更新する | `apmup`（`apm update`、スキルが消えていないかの確認、APM のファイルだけのコミット、push まで） |
 | Brewfile の内容をまとめて入れる | `brew bundle --global` |
