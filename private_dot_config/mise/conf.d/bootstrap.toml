@@ -59,6 +59,9 @@ pi list | grep -q "$ai/pi" || pi install "$ai/pi"
 for p in pi-web-access pi-background-tasks pi-subagents pi-sandbox @schultzp2020/pi-cursor @commandcode/pi-commandcode-provider @dietrichgebert/ponytail; do
   pi list | grep -q "npm:$p\$" || pi install "npm:$p"
 done
+pi_cli=$(mise which pi)
+pi_modules=$(dirname "$(dirname "$pi_cli")")
+NODE_PATH="$pi_modules" bun --no-env-file "$ai/pi/apply-sandbox-filesystem.ts"
 
 # work-repos.toml は同じ実行の dotfiles で置かれるので、読み直すために repos だけもう一度実行する
 mise bootstrap --only repos --skip-dirty
