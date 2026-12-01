@@ -22,6 +22,7 @@ pnpm = "12.25.1"
 "npm:mcporter" = "0.17.1"
 "npm:modern-web-guidance" = "1.0.3"
 "npm:typescript-language-server" = "6.1.0"
+"npm:stim" = "2.2.0"
 
 [settings]
 idiomatic_version_file_enable_tools = ["node"]
