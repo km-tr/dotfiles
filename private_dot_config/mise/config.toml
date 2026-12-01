@@ -1,8 +1,8 @@
 [tools]
 bun = "1.4.5"
-grok = "1.0.92"
-node = "26.13.1"
-pnpm = "12.23.0"
+grok = "1.0.97"
+node = "26.14.0"
+pnpm = "12.25.1"
 "aqua:anthropics/claude-code" = "2.1.332"
 "aqua:openai/codex" = "0.172.0"
 "github:getsentry/toolkit" = { version = "0.51.0", version_prefix = "cli@", asset_pattern = 'sentry-{{ os(macos="darwin") }}-{{ arch() }}{{ os(windows=".exe", macos="", linux="") }}', bin = "sentry" }
