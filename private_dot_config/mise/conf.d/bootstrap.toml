@@ -39,7 +39,7 @@ gh auth status >/dev/null 2>&1 || gh auth login --web --git-protocol https
 
 # [tools] の bun が使えるよう、hook ではなく bootstrap タスクで実行する
 [tasks.bootstrap]
-description = "ai-config の LaunchAgent、各エージェントの plugin・package、mise 外の CLI"
+description = "ai-config の LaunchAgent、各エージェントの plugin・package、mise 外の CLI、CUA Driver と Ego Lite"
 run = '''
 set -eu
 ai=~/hoge/ai-config
@@ -80,6 +80,15 @@ for src in "$ai"/launchd/*.plist; do
   fi
   launchctl print "gui/$uid/$label" >/dev/null 2>&1 || launchctl bootstrap "gui/$uid" "$dst"
 done
+
+if [ "$(uname -s)" = Darwin ]; then
+  computer_use="$ai/.agents/bin/setup-computer-use"
+  if [ -x "$computer_use" ]; then
+    "$computer_use" || printf 'Warning: setup-computer-use failed (exit %s). See the output above and rerun mise bootstrap --skip-dirty.\n' "$?" >&2
+  else
+    printf 'Warning: setup-computer-use is missing or not executable. Update ai-config with mise bootstrap repos update --skip-dirty, then rerun mise bootstrap --skip-dirty.\n' >&2
+  fi
+fi
 '''
 
 # 新しい Mac でも必ず変える macOS の設定だけを書く。気づいたら足す

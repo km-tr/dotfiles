@@ -39,6 +39,7 @@ chezmoi は設定ファイルを配置した後、`run_once_after_mise-bootstrap
    - 公式インストーラーで Blacksmith CLI を入れる
    - Claude Code・Codex・Pi の自作 hooks（ai-config の plugin と package）と、外部の plugin・package（ponytail など）
    - ai-config の `launchd/` にある自作の LaunchAgent。旧 Bun 版を更新する `codex-update` は停止する
+   - CUA Driver と Ego Lite を入れ、Claude Code・Codex・Pi に CUA Driver を MCP サーバーとして登録する
 
 `--skip-dirty` は、未コミットの変更があるリポジトリで止まらずにスキップするための指定。
 
@@ -46,6 +47,8 @@ bootstrap の後に手で行うこと:
 
 - Codex の hooks は承認するまで動かないので、`codex` を起動して `/hooks` で kmtr-codex-hooks の hook を承認する
 - claude.ai の組織から配布される plugin は、claude.ai へのログインで入る
+- CUA Driver で GUI を操作するには、`cua-driver permissions grant` を実行し、アクセシビリティと画面収録を許可する。 [CUA Driver の権限設定](https://cua.ai/docs/cua-driver/reference/cli/serve-and-configure#cua-driver-permissions-grant)
+- Ego Lite を開き、初回の案内に沿って公式スキルと CLI の設定を済ませる。Chrome からの移行は、必要な場合だけ行う。 [Ego Lite の初回セットアップ](https://www.egolite.ai/document/en/docs/quick-start)
 - 別の Mac から操作する場合は、「システム設定 → 一般 → 共有」で「画面共有」をオンにする。「アクセスを許可」で「次のユーザのみ」を選び、使うアカウントを追加する。最初は同じ LAN にいる別の Mac の Finder で、「ネットワーク」から対象の Mac を選び、「画面を共有」で接続を確かめる。 [Apple の設定手順](https://support.apple.com/ja-jp/guide/mac-help/-mh11848/mac)
 
 mise では、agent-desktop のインストールスクリプトと、ncli・figma-reader のダウンロード数チェックの例外を、対象のパッケージごとに設定している。
