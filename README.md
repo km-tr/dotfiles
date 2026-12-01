@@ -46,6 +46,7 @@ bootstrap の後に手で行うこと:
 
 - Codex の hooks は承認するまで動かないので、`codex` を起動して `/hooks` で kmtr-codex-hooks の hook を承認する
 - claude.ai の組織から配布される plugin は、claude.ai へのログインで入る
+- 別の Mac から操作する場合は、「システム設定 → 一般 → 共有」で「画面共有」をオンにする。「アクセスを許可」で「次のユーザのみ」を選び、使うアカウントを追加する。最初は同じ LAN にいる別の Mac の Finder で、「ネットワーク」から対象の Mac を選び、「画面を共有」で接続を確かめる。 [Apple の設定手順](https://support.apple.com/ja-jp/guide/mac-help/-mh11848/mac)
 
 mise では、agent-desktop のインストールスクリプトと、ncli・figma-reader のダウンロード数チェックの例外を、対象のパッケージごとに設定している。
 
