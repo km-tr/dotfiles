@@ -51,6 +51,7 @@ claude plugin marketplace list | grep -q "Folder ($ai)" || claude plugin marketp
 claude plugin list | grep -q 'kmtr-hooks@ai-config' || claude plugin install kmtr-hooks@ai-config
 claude plugin marketplace list | grep -q 'DietrichGebert/ponytail' || claude plugin marketplace add DietrichGebert/ponytail
 claude plugin list | grep -q 'ponytail@ponytail' || claude plugin install ponytail@ponytail
+claude plugin list | grep -q 'figma@claude-plugins-official' || claude plugin install figma@claude-plugins-official
 
 grep -q '^\[marketplaces.ai-config\]' ~/.codex/config.toml 2>/dev/null || codex plugin marketplace add "$ai"
 grep -q '^\[plugins."kmtr-codex-hooks@ai-config"\]' ~/.codex/config.toml 2>/dev/null || codex plugin add kmtr-codex-hooks@ai-config

@@ -51,7 +51,7 @@ bootstrap の後に手で行うこと:
 - Ego Lite を開き、初回の案内に沿って公式スキルと CLI の設定を済ませる。Chrome からの移行は、必要な場合だけ行う。 [Ego Lite の初回セットアップ](https://www.egolite.ai/document/en/docs/quick-start)
 - 別の Mac から操作する場合は、「システム設定 → 一般 → 共有」で「画面共有」をオンにする。「アクセスを許可」で「次のユーザのみ」を選び、使うアカウントを追加する。最初は同じ LAN にいる別の Mac の Finder で、「ネットワーク」から対象の Mac を選び、「画面を共有」で接続を確かめる。 [Apple の設定手順](https://support.apple.com/ja-jp/guide/mac-help/-mh11848/mac)
 
-mise では、ncli・figma-reader のダウンロード数チェックの例外を、対象のパッケージごとに設定している。
+mise では、ncli のダウンロード数チェックの例外を、パッケージ単位で設定している。
 
 ### 3. SSH 鍵と署名を設定する
 
