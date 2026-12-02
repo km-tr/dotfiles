@@ -55,6 +55,7 @@ claude plugin list | grep -q 'figma@claude-plugins-official' || claude plugin in
 
 grep -q '^\[marketplaces.ai-config\]' ~/.codex/config.toml 2>/dev/null || codex plugin marketplace add "$ai"
 grep -q '^\[plugins."kmtr-codex-hooks@ai-config"\]' ~/.codex/config.toml 2>/dev/null || codex plugin add kmtr-codex-hooks@ai-config
+codex plugin list | grep -qE 'figma@openai-curated-remote +installed' || codex plugin add figma@openai-curated-remote
 
 pi list | grep -q "$ai/pi" || pi install "$ai/pi"
 for p in pi-web-access pi-background-tasks pi-subagents pi-sandbox @schultzp2020/pi-cursor @commandcode/pi-commandcode-provider @dietrichgebert/ponytail; do
