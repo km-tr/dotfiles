@@ -58,7 +58,7 @@ grep -q '^\[plugins."kmtr-codex-hooks@ai-config"\]' ~/.codex/config.toml 2>/dev/
 codex plugin list | grep -qE 'figma@openai-curated-remote +installed' || codex plugin add figma@openai-curated-remote
 
 pi list | grep -q "$ai/pi" || pi install "$ai/pi"
-for p in pi-web-access pi-background-tasks pi-subagents pi-sandbox @schultzp2020/pi-cursor @commandcode/pi-commandcode-provider @dietrichgebert/ponytail; do
+for p in pi-web-access pi-background-tasks pi-subagents pi-sandbox @schultzp2020/pi-cursor @commandcode/pi-commandcode-provider @dietrichgebert/ponytail pi-mcp-adapter pi-figma-remote; do
   pi list | grep -q "npm:$p\$" || pi install "npm:$p"
 done
 pi_cli=$(mise which pi)
