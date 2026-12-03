@@ -37,6 +37,10 @@ fi
 
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
 
+# mise activate は入れ子のシェルで PATH を組み直すので、その後に置く
+# ~/.cargo/bin の rustup より前に出して、cargo の同時 build を絞るラッパーを先に拾わせる
+path=($HOME/.local/wrappers $path)
+
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
 
 (( $+commands[fzf] )) && source <(fzf --zsh)
