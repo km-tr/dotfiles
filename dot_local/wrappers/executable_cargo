@@ -22,15 +22,15 @@ HEAVY = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench",
 VALUE_OPTIONS = {"-Z", "-C", "--config", "--color"}
 
 
-def subcommand(args):
+def subcommand_index(args):
     skip = False
-    for arg in args:
+    for index, arg in enumerate(args):
         if skip:
             skip = False
         elif arg in VALUE_OPTIONS:
             skip = True
         elif not arg.startswith(("-", "+")):
-            return arg
+            return index
     return None
 
 
@@ -73,24 +73,46 @@ def acquire(limit):
         time.sleep(0.5)
 
 
+def run_in_slot(command):
+    state = {"child": None, "interrupted": False}
+
+    # 端末の Ctrl-C は子にも届くが、kill -INT で直接送られた場合に備えて子へ転送する
+    def forward(number, _):
+        state["interrupted"] |= number == signal.SIGINT
+        if state["child"]:
+            state["child"].send_signal(number)
+
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, forward)
+    if os.access(TASKPOLICY, os.X_OK):
+        command = [TASKPOLICY, "-c", "utility", *command]
+    # lock は子に継承させない（sccache のデーモンなどが握り続けて枠が空かなくなるため）
+    state["child"] = subprocess.Popen(command, env=os.environ | {HELD: "1"})
+    status = state["child"].wait()
+    return 130 if state["interrupted"] else status if status >= 0 else 128 - status
+
+
 def main():
     args = sys.argv[1:]
     real = real_cargo()
     limit = slot_limit()
-    if subcommand(args) not in HEAVY or limit == 0 or os.environ.get(HELD):
+    index = subcommand_index(args)
+    if index is None or args[index] not in HEAVY or limit == 0 or os.environ.get(HELD):
         os.execv(real, ["cargo", *args])
     lock = acquire(limit)
-    command = [real, *args]
-    if os.access(TASKPOLICY, os.X_OK):
-        command = [TASKPOLICY, "-c", "utility", *command]
-    # lock は子に継承させない（sccache のデーモンなどが握り続けて枠が空かなくなるため）
-    child = subprocess.Popen(command, env=os.environ | {HELD: "1"})
-    # 端末の Ctrl-C は子にも届くので、ラッパーは落ちずに子の終了を待つ
-    signal.signal(signal.SIGINT, lambda *_: None)
-    for number in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, lambda n, _: child.send_signal(n))
-    status = child.wait()
-    sys.exit(status if status >= 0 else 128 - status)
+    if args[index] in ("run", "r"):
+        # 動き続けるプログラムが枠を握らないよう、コンパイルだけ枠の中で行い、枠を空けてから run する
+        end = args.index("--") if "--" in args else len(args)
+        status = run_in_slot([real, *args[:index], "build", *args[index + 1:end]])
+        if status:
+            sys.exit(status)
+        # exec で lock の記述子が閉じ、枠が空く
+        os.execv(real, ["cargo", *args])
+    sys.exit(run_in_slot([real, *args]))
 
 
-main()
+try:
+    main()
+except KeyboardInterrupt:
+    # 枠の待機中は子がいないので、そのまま終える
+    sys.exit(130)

@@ -7,10 +7,14 @@ import unittest
 from pathlib import Path
 
 WRAPPER = Path(__file__).resolve().parent.parent / "dot_local/wrappers/executable_cargo"
-# build だけ release ファイルができるまで居座る、本物の cargo の代役
+# build は HOLD_BUILD の間だけ release ファイルができるまで居座り、run は release までプログラムとして動き続ける
 FAKE = """#!/bin/sh
+trap 'exit 130' INT TERM
+echo $$ > "$RELEASE.$1.pid"
 [ "$1" = check ] && ps -o pri= -p $$
-[ "$1" = build ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done
+[ "$1" = build ] && [ -n "$FAIL_BUILD" ] && exit 3
+[ "$1" = build ] && [ -n "$HOLD_BUILD" ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done
+[ "$1" = run ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done
 echo "real:$*"
 """
 
@@ -28,6 +32,7 @@ class CargoWrapperTest(unittest.TestCase):
             "CARGO_GLOBAL_SLOTS": "2",
             "CARGO_GLOBAL_SLOTS_DIR": str(tmp / "slots"),
             "RELEASE": str(tmp / "release"),
+            "HOLD_BUILD": "1",
         }
         self.procs = []
         self.addCleanup(self.cleanup)
@@ -97,6 +102,43 @@ class CargoWrapperTest(unittest.TestCase):
         out, _ = self.start("check").communicate(timeout=5)
         direct = subprocess.run([str(self.tmp / "bin/cargo"), "check"], env=self.env, text=True, capture_output=True)
         self.assertLess(int(out.split()[0]), int(direct.stdout.split()[0]))
+
+    def test_run_frees_the_slot_while_the_program_runs(self):
+        run = self.start("run", "--bin", "x", "--", "--flag", HOLD_BUILD="", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: (self.tmp / "release.run.pid").exists())
+        self.assertEqual(self.slots_held(), 0)
+        # 動き続ける run の間も、別の build が枠を取れる
+        other = self.start("build", HOLD_BUILD="", CARGO_GLOBAL_SLOTS="1")
+        self.assertIn("real:build", other.communicate(timeout=5)[0])
+        (self.tmp / "release").touch()
+        out, _ = run.communicate(timeout=5)
+        self.assertEqual(out.splitlines(), ["real:build --bin x", "real:run --bin x -- --flag"])
+
+    def test_run_stops_with_the_exit_code_of_a_failed_build(self):
+        run = self.start("run", FAIL_BUILD="1", HOLD_BUILD="")
+        out, _ = run.communicate(timeout=5)
+        self.assertEqual(run.returncode, 3)
+        self.assertFalse((self.tmp / "release.run.pid").exists())
+
+    def test_ctrl_c_stops_the_child_and_exits_130_without_traceback(self):
+        build = self.start("build", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: (self.tmp / "release.build.pid").exists())
+        pid = int((self.tmp / "release.build.pid").read_text())
+        os.kill(build.pid, signal.SIGINT)
+        _, err = build.communicate(timeout=5)
+        self.assertEqual(build.returncode, 130)
+        self.assertNotIn("Traceback", err)
+        self.wait_for(lambda: subprocess.run(["kill", "-0", str(pid)], capture_output=True).returncode != 0)
+
+    def test_ctrl_c_while_waiting_for_a_slot_exits_130_without_traceback(self):
+        self.start("build", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: self.slots_held() == 1)
+        waiter = self.start("build", CARGO_GLOBAL_SLOTS="1")
+        time.sleep(0.7)
+        os.kill(waiter.pid, signal.SIGINT)
+        _, err = waiter.communicate(timeout=5)
+        self.assertEqual(waiter.returncode, 130)
+        self.assertNotIn("Traceback", err)
 
     def test_light_subcommands_and_nested_calls_do_not_wait(self):
         self.start("build", CARGO_GLOBAL_SLOTS="1")

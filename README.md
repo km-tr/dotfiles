@@ -118,7 +118,7 @@ ls -l ~/.claude/CLAUDE.md       # ai-config への symlink
 | mise のツールを更新して dotfiles へ反映する | `mup`（APM を含むツールの更新、`chezmoi re-add`、push まで） |
 | Claude・Codex・Pi の設定を各 Mac で変えた値を ai-config に戻す | `settings-capture`（ai-config の `.agents/settings/` にあるキーだけを書き戻し、差分を見せて止まる。コミットと push は手で行う） |
 | ai-config の APM のスキルを更新する | `apmup`（`apm update`、スキルが消えていないかの確認、APM のファイルだけのコミット、push まで） |
-| 同時に走る cargo build の本数を変える | `CARGO_GLOBAL_SLOTS=3 cargo build`。既定は Mac 全体で 2 本で、0 なら無制限。build 系だけが枠に入って優先度が下がり、`fmt` や `metadata` は待たない（ラッパーは `~/.local/wrappers/cargo`） |
+| 同時に走る cargo build の本数を変える | `CARGO_GLOBAL_SLOTS=3 cargo build`。既定は Mac 全体で 2 本で、0 なら無制限。build 系だけが枠に入って優先度が下がり、`run` は build の間だけ枠を持つ。`fmt` や `metadata` は待たない。起動済みのシェルやエージェントのセッションは、開き直すまでラッパーを通らない（ラッパーは `~/.local/wrappers/cargo`） |
 | Brewfile の内容をまとめて入れる | `brew bundle --global` |
 | Brewfile の不足、ai-config と docs、symlink、plugin、LaunchAgent をまとめて揃える | `mise bootstrap --skip-dirty` |
 | ai-config・docs と業務のリポジトリを最新にする | `mise bootstrap repos update --skip-dirty` |
