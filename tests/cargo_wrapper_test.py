@@ -130,6 +130,14 @@ class CargoWrapperTest(unittest.TestCase):
         self.assertNotIn("Traceback", err)
         self.wait_for(lambda: subprocess.run(["kill", "-0", str(pid)], capture_output=True).returncode != 0)
 
+    def test_killing_the_wrapper_stops_cargo_and_frees_the_slot(self):
+        build = self.start("build", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: (self.tmp / "release.build.pid").exists())
+        pid = int((self.tmp / "release.build.pid").read_text())
+        os.kill(build.pid, signal.SIGKILL)
+        self.wait_for(lambda: subprocess.run(["kill", "-0", str(pid)], capture_output=True).returncode != 0)
+        self.wait_for(lambda: self.slots_held() == 0)
+
     def test_ctrl_c_while_waiting_for_a_slot_exits_130_without_traceback(self):
         self.start("build", CARGO_GLOBAL_SLOTS="1")
         self.wait_for(lambda: self.slots_held() == 1)

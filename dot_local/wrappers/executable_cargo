@@ -73,7 +73,20 @@ def acquire(limit):
         time.sleep(0.5)
 
 
-def run_in_slot(command):
+def watch_parent(pipe, lock, pid):
+    # ラッパーが SIGKILL で死ぬと pipe の書き込み側が閉じて EOF になるので、孤児になる前に子の cargo を止める
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_IGN)
+    if lock is not None:
+        os.close(lock)
+    os.read(pipe, 1)
+    try:
+        os.kill(pid, signal.SIGTERM)
+    finally:
+        os._exit(0)
+
+
+def run_in_slot(command, lock):
     state = {"child": None, "interrupted": False}
 
     # 端末の Ctrl-C は子にも届くが、kill -INT で直接送られた場合に備えて子へ転送する
@@ -87,8 +100,16 @@ def run_in_slot(command):
     if os.access(TASKPOLICY, os.X_OK):
         command = [TASKPOLICY, "-c", "utility", *command]
     # lock は子に継承させない（sccache のデーモンなどが握り続けて枠が空かなくなるため）
-    state["child"] = subprocess.Popen(command, env=os.environ | {HELD: "1"})
-    status = state["child"].wait()
+    child = state["child"] = subprocess.Popen(command, env=os.environ | {HELD: "1"})
+    pipe, keep = os.pipe()
+    watcher = os.fork()
+    if watcher == 0:
+        os.close(keep)
+        watch_parent(pipe, lock, child.pid)
+    os.close(pipe)
+    status = child.wait()
+    os.kill(watcher, signal.SIGKILL)
+    os.waitpid(watcher, 0)
     return 130 if state["interrupted"] else status if status >= 0 else 128 - status
 
 
@@ -103,12 +124,12 @@ def main():
     if args[index] in ("run", "r"):
         # 動き続けるプログラムが枠を握らないよう、コンパイルだけ枠の中で行い、枠を空けてから run する
         end = args.index("--") if "--" in args else len(args)
-        status = run_in_slot([real, *args[:index], "build", *args[index + 1:end]])
+        status = run_in_slot([real, *args[:index], "build", *args[index + 1:end]], lock)
         if status:
             sys.exit(status)
         # exec で lock の記述子が閉じ、枠が空く
         os.execv(real, ["cargo", *args])
-    sys.exit(run_in_slot([real, *args]))
+    sys.exit(run_in_slot([real, *args], lock))
 
 
 try:
