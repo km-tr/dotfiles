@@ -1,0 +1,5 @@
+[build]
+# Shares compiled dependencies across worktrees
+rustc-wrapper = "sccache"
+# Several worktrees build at once on 12 cores; cap each cargo so they don't swamp the machine
+jobs = 4
