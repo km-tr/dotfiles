@@ -48,7 +48,7 @@ ai=~/hoge/ai-config
 export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
 
 claude plugin marketplace list | grep -q "Folder ($ai)" || claude plugin marketplace add "$ai"
-claude plugin list | grep -q 'kmtr-hooks@ai-config' || claude plugin install kmtr-hooks@ai-config
+claude plugin list | grep -q 'kmtr-hooks@ai-config' && claude plugin update kmtr-hooks@ai-config || claude plugin install kmtr-hooks@ai-config
 claude plugin marketplace list | grep -q 'DietrichGebert/ponytail' || claude plugin marketplace add DietrichGebert/ponytail
 claude plugin list | grep -q 'ponytail@ponytail' || claude plugin install ponytail@ponytail
 claude plugin list | grep -q 'figma@claude-plugins-official' || claude plugin install figma@claude-plugins-official
