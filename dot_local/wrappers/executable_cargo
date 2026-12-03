@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+# コンパイルが走る cargo を Mac 全体で同時 CARGO_GLOBAL_SLOTS 本（既定 2、0 で無制限）に絞り、
+# taskpolicy で優先度を下げる
+# それ以外のサブコマンドは本物の cargo にそのまま渡す
+# 枠は flock なので、ラッパーが SIGKILL で死んでもカーネルが解放する
+import fcntl
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# nextest や build.rs が内側で cargo を呼ぶとき、枠を二重に取って詰まらないための印
+HELD = "CARGO_GLOBAL_SLOT_HELD"
+TASKPOLICY = "/usr/sbin/taskpolicy"
+# shortcut: エイリアス（[alias]）や cargo-xxx の外部サブコマンドは軽い扱い、重いものが増えたらここに足す
+HEAVY = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench", "doc", "d",
+         "nextest", "rustc", "rustdoc", "fix", "install", "package", "publish", "llvm-cov"}
+# 値を別の引数で取るグローバルオプション
+VALUE_OPTIONS = {"-Z", "-C", "--config", "--color"}
+
+
+def subcommand_index(args):
+    skip = False
+    for index, arg in enumerate(args):
+        if skip:
+            skip = False
+        elif arg in VALUE_OPTIONS:
+            skip = True
+        elif not arg.startswith(("-", "+")):
+            return index
+    return None
+
+
+def real_cargo():
+    here = Path(__file__).resolve().parent
+    rest = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and Path(p).resolve() != here]
+    found = shutil.which("cargo", path=os.pathsep.join(rest))
+    if not found:
+        sys.exit("cargo: ラッパーを除いた PATH に本物の cargo が見つかりません")
+    return found
+
+
+def slot_limit():
+    try:
+        return max(int(os.environ.get("CARGO_GLOBAL_SLOTS", "2")), 0)
+    except ValueError:
+        return 2
+
+
+def acquire(limit):
+    root = os.environ.get("CARGO_GLOBAL_SLOTS_DIR") or str(Path.home() / ".cache/cargo-global-slots")
+    try:
+        os.makedirs(root, exist_ok=True)
+        fds = [os.open(f"{root}/slot-{n}.lock", os.O_RDWR | os.O_CREAT, 0o600) for n in range(limit)]
+    except OSError as error:
+        # 枠が使えなくても build は止めない
+        print(f"cargo: 枠のロックを用意できないため制限なしで実行します ({error})", file=sys.stderr)
+        return None
+    announced = False
+    while True:
+        for fd in fds:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            return fd
+        if not announced:
+            print(f"cargo: 同時 build が上限 ({limit} 本) のため、前の build が終わるまで待ちます", file=sys.stderr)
+            announced = True
+        time.sleep(0.5)
+
+
+def watch_parent(pipe, lock, pid):
+    # ラッパーが SIGKILL で死ぬと pipe の書き込み側が閉じて EOF になるので、孤児になる前に子の cargo を止める
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_IGN)
+    if lock is not None:
+        os.close(lock)
+    os.read(pipe, 1)
+    try:
+        os.kill(pid, signal.SIGTERM)
+    finally:
+        os._exit(0)
+
+
+def run_in_slot(command, lock):
+    state = {"child": None, "interrupted": False}
+
+    # 端末の Ctrl-C は子にも届くが、kill -INT で直接送られた場合に備えて子へ転送する
+    def forward(number, _):
+        state["interrupted"] |= number == signal.SIGINT
+        if state["child"]:
+            state["child"].send_signal(number)
+
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, forward)
+    if os.access(TASKPOLICY, os.X_OK):
+        command = [TASKPOLICY, "-c", "utility", *command]
+    # lock は子に継承させない（sccache のデーモンなどが握り続けて枠が空かなくなるため）
+    child = state["child"] = subprocess.Popen(command, env=os.environ | {HELD: "1"})
+    pipe, keep = os.pipe()
+    watcher = os.fork()
+    if watcher == 0:
+        os.close(keep)
+        watch_parent(pipe, lock, child.pid)
+    os.close(pipe)
+    status = child.wait()
+    os.kill(watcher, signal.SIGKILL)
+    os.waitpid(watcher, 0)
+    return 130 if state["interrupted"] else status if status >= 0 else 128 - status
+
+
+def main():
+    args = sys.argv[1:]
+    real = real_cargo()
+    limit = slot_limit()
+    index = subcommand_index(args)
+    if index is None or args[index] not in HEAVY or limit == 0 or os.environ.get(HELD):
+        os.execv(real, ["cargo", *args])
+    lock = acquire(limit)
+    if args[index] in ("run", "r"):
+        # 動き続けるプログラムが枠を握らないよう、コンパイルだけ枠の中で行い、枠を空けてから run する
+        end = args.index("--") if "--" in args else len(args)
+        status = run_in_slot([real, *args[:index], "build", *args[index + 1:end]], lock)
+        if status:
+            sys.exit(status)
+        # exec で lock の記述子が閉じ、枠が空く
+        os.execv(real, ["cargo", *args])
+    sys.exit(run_in_slot([real, *args], lock))
+
+
+try:
+    main()
+except KeyboardInterrupt:
+    # 枠の待機中は子がいないので、そのまま終える
+    sys.exit(130)
