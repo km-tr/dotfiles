@@ -57,7 +57,7 @@ grep -q '^\[marketplaces.ai-config\]' ~/.codex/config.toml 2>/dev/null || codex 
 grep -q '^\[plugins."kmtr-codex-hooks@ai-config"\]' ~/.codex/config.toml 2>/dev/null || codex plugin add kmtr-codex-hooks@ai-config
 
 pi list | grep -q "$ai/pi" || pi install "$ai/pi"
-for p in pi-web-access pi-background-tasks pi-subagents pi-sandbox @schultzp2020/pi-cursor @commandcode/pi-commandcode-provider @dietrichgebert/ponytail; do
+for p in pi-web-access pi-background-tasks pi-subagents pi-sandbox @schultzp2020/pi-cursor @commandcode/pi-commandcode-provider @dietrichgebert/ponytail pi-claude-marketplace; do
   pi list | grep -q "npm:$p\$" || pi install "npm:$p"
 done
 jq -e '.mcpServers.figma' ~/.pi/agent/mcp.json >/dev/null 2>&1 || pi mcp add figma --url https://mcp.figma.com/mcp --oauth-client-name 'Claude Code (figma)'
