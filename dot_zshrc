@@ -73,7 +73,7 @@ alias gcmrv='git commit -m "revert:'
 alias cm='chezmoi'
 
 alias brwe="brew"
-alias bbd="brew bundle dump --global --force --tap --formula --cask --mas --cargo --uv --go"
+alias bbd="brew bundle dump --global --force --tap --formula --cask --mas --uv --go"
 alias mup="mise upgrade --global --bump --no-prune && chezmoi re-add ~/.config/mise/config.toml && chezmoi git push"
 alias msync="chezmoi update && mise bootstrap repos update --skip-dirty && mise bootstrap --skip-dirty"
 
