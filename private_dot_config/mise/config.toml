@@ -2,7 +2,7 @@
 bun = "1.4.5"
 grok = "1.0.100"
 node = "26.14.0"
-pnpm = "12.25.1"
+pnpm = "12.26.0"
 # 既存の ~/.rustup・~/.cargo をそのまま使う
 rust = "1.100.1"
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
@@ -22,14 +22,14 @@ rust = "1.100.1"
 "npm:@sakasegawa/ncli" = { version = "0.3.3", allow_low_downloads = "true" }
 "npm:agent-browser" = "0.45.0"
 "npm:agent-cdp" = "1.6.1"
-"npm:agent-device" = "0.21.45"
+"npm:agent-device" = "0.21.46"
 "npm:agent-slack" = "0.10.2"
 "npm:ccstatusline" = "2.2.34"
 "npm:eas-cli" = "27.11.0"
 "npm:mcporter" = "0.17.1"
 "npm:modern-web-guidance" = "1.0.3"
 "npm:typescript-language-server" = "6.1.0"
-"npm:stim" = "2.2.0"
+"npm:stim" = "2.3.0"
 
 [settings]
 idiomatic_version_file_enable_tools = ["node", "rust"]
