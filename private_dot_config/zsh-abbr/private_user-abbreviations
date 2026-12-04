@@ -1,4 +1,3 @@
-abbr "bbd"="brew bundle dump --global --force"
 abbr "brwe"="brew"
 abbr "cm"="chezmoi"
 abbr "dc"="docker compose"
