@@ -1,0 +1,5 @@
+{{- /* 署名鍵は Mac ごとに作るので、公開鍵はリポジトリに置かずこの Mac の ~/.ssh/github.pub から読む */ -}}
+{{- $pub := joinPath .chezmoi.homeDir ".ssh/github.pub" -}}
+{{- if stat $pub -}}
+kumagai@bear.tokyo namespaces="git" {{ output "cat" $pub | trim }}
+{{ end -}}
