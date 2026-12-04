@@ -21,7 +21,6 @@ brew "glib"
 # Vector graphics library with cross-device output support
 brew "cairo"
 # Next-generation test runner for Rust
-brew "cargo-nextest"
 # Object-file caching compiler wrapper
 brew "ccache"
 # Manage your dotfiles across multiple diverse machines, securely
@@ -152,8 +151,3 @@ cask "sublime-text"
 cask "zulu@17"
 mas "Bitwarden", id: 1352778147
 mas "Tailscale", id: 1475387142
-cargo "cargo-audit"
-cargo "cargo-dist"
-cargo "cargo-release"
-cargo "cargo-watch"
-cargo "systemfd"

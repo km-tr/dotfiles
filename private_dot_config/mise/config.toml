@@ -3,10 +3,19 @@ bun = "1.4.5"
 grok = "1.0.97"
 node = "26.14.0"
 pnpm = "12.25.1"
+# 既存の ~/.rustup・~/.cargo をそのまま使う
+rust = "1.99.1"
+"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
+"aqua:rustsec/rustsec/cargo-audit" = "0.23.0"
 "aqua:anthropics/claude-code" = "2.1.332"
 "aqua:openai/codex" = "0.172.0"
+# cargo-dist・cargo-watch は aqua 版が mise の署名検証で失敗するため github: を使う
+"github:axodotdev/cargo-dist" = "0.34.0"
+"github:crate-ci/cargo-release" = "1.1.7"
 "github:getsentry/toolkit" = { version = "0.51.0", version_prefix = "cli@", asset_pattern = 'sentry-{{ os(macos="darwin") }}-{{ arch() }}{{ os(windows=".exe", macos="", linux="") }}', bin = "sentry" }
 "github:microsoft/apm" = "0.39.2"
+"github:mitsuhiko/systemfd" = "0.4.6"
+"github:watchexec/cargo-watch" = "8.5.3"
 # macOS では Pi の Bun ネイティブ版が ssh-agent ソケットの実パスを取得できない
 "npm:@earendil-works/pi-coding-agent" = "1.7.0"
 "npm:@playwright/cli" = "0.1.25"
@@ -23,7 +32,7 @@ pnpm = "12.25.1"
 "npm:stim" = "2.2.0"
 
 [settings]
-idiomatic_version_file_enable_tools = ["node"]
+idiomatic_version_file_enable_tools = ["node", "rust"]
 
 [settings.aqua]
 baked_registry = true
