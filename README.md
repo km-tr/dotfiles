@@ -34,7 +34,7 @@ chezmoi は設定ファイルを配置した後、`run_once_after_mise-bootstrap
 2. `~/hoge/ai-config` と `~/docs` を clone し、`~/.claude/CLAUDE.md` や `~/.agents/skills` などの symlink を張る
    - 業務のリポジトリは、private の ai-config にある `.agents/mise/work-repos.toml` に書いてある。`bootstrap` タスクが repos をもう一度実行して clone する
    - Claude・Codex・Pi の設定のうち、ai-config の `.agents/settings/` に書いたキー（権限、好み、モデル）を各設定ファイルに合流させる。ほかのキー、認証、Mac ごとの記録には触れない
-3. `config.toml` に従って、開発ツールと Codex・Claude Code・Sentry・Grok のネイティブ版、Pi の Node.js 版を mise で入れる
+3. `config.toml` に従って、開発ツールと Codex・Claude Code・Sentry・Grok・Antigravity CLI のネイティブ版、Pi の Node.js 版を mise で入れる
 4. `bootstrap` タスクで、次を入れる
    - 公式インストーラーで Blacksmith CLI を入れる
    - Claude Code・Codex・Pi の自作 hooks（ai-config の plugin と package）と、外部の plugin・package（ponytail など）
