@@ -22,9 +22,6 @@ path+=$HOME/.local/bin
 
 path+=/opt/homebrew/opt/postgresql@15/bin
 
-# grok CLI の補完は compinit (sheldon) より前に fpath へ追加する
-fpath=(~/.grok/completions/zsh $fpath)
-
 # eval
 # mise の brew: は Homebrew 本体なしでも /opt/homebrew に入れるので、本体がなければ PATH だけ足す
 if [[ -x /opt/homebrew/bin/brew ]]; then
@@ -48,6 +45,8 @@ path=($HOME/.local/wrappers $path)
 [[ -f /opt/homebrew/share/zsh-abbr/zsh-abbr.zsh ]] && source /opt/homebrew/share/zsh-abbr/zsh-abbr.zsh
 
 (( $+commands[twig] )) && eval "$(twig completion zsh)"
+
+(( $+commands[grok] )) && eval "$(grok completions zsh)"
 
 # bindkey
 bindkey '^[[A' history-substring-search-up
