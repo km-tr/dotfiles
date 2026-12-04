@@ -67,6 +67,8 @@ gh ssh-key add ~/.ssh/github.pub --type signing --title "$(scutil --get Computer
 
 GitHub では、同じ公開鍵でも認証用と署名用を別々に登録する。署名用の登録がないと、署名したコミットが GitHub で Verified にならない。
 
+鍵を登録したら `chezmoi apply` をもう一度実行する。`~/.config/git/allowed_signers` は `~/.ssh/github.pub` から作るので、鍵を作る前に apply すると空になり、自分のコミットの署名検証が通らない。
+
 `~/.ssh/config` に次を書く。このファイルは chezmoi で管理しない。
 
 ```
@@ -94,6 +96,7 @@ Host github.com
 ```sh
 ssh -T git@github.com            # "successfully authenticated" と出る
 /usr/bin/ssh-add -T ~/.ssh/github.pub   # ssh-agent で署名と検証が通る
+git log -1 --format=%G?          # 署名したコミットで "G" と出る（"N" なら chezmoi apply をやり直す）
 ```
 
 次回のログインからは、ai-config の LaunchAgent がキーチェーンからこの鍵を読み込む。Pi の SSH 署名は Node.js 版と `pi-sandbox` の `network.allowSSHAgentSocket` を使う。既定アカウントの設定は `mise bootstrap --skip-dirty` で反映する。
