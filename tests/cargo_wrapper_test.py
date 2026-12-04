@@ -159,6 +159,30 @@ class CargoWrapperTest(unittest.TestCase):
             out, _ = proc.communicate(timeout=2)
             self.assertIn(f"real:{' '.join(args)}", out)
 
+    def test_finds_cargo_in_known_places_when_path_has_none(self):
+        home = self.tmp / "home"
+        (home / ".cargo/bin").mkdir(parents=True)
+        (self.tmp / "bin/cargo").rename(home / ".cargo/bin/cargo")
+        env = {"PATH": f"{WRAPPER.parent}:/usr/bin:/bin", "HOME": str(home), "HOLD_BUILD": ""}
+        out, _ = self.start("--version", **env).communicate(timeout=5)
+        self.assertIn("real:--version", out)
+        # mise があれば mise の cargo を優先する
+        mise = self.tmp / "mise-bin/mise"
+        mise.parent.mkdir()
+        mise.write_text(f'#!/bin/sh\necho "{self.tmp}/via-mise"\n')
+        mise.chmod(0o755)
+        (self.tmp / "via-mise").write_text('#!/bin/sh\necho mise:$*\n')
+        (self.tmp / "via-mise").chmod(0o755)
+        out, _ = self.start("--version", **env | {"PATH": f"{env['PATH']}:{mise.parent}"}).communicate(timeout=5)
+        self.assertIn("mise:--version", out)
+
+    def test_fails_when_cargo_is_nowhere(self):
+        env = {"PATH": f"{WRAPPER.parent}:/usr/bin:/bin", "HOME": str(self.tmp / "empty")}
+        proc = self.start("--version", **env)
+        _, err = proc.communicate(timeout=5)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("本物の cargo が見つかりません", err)
+
 
 if __name__ == "__main__":
     unittest.main()

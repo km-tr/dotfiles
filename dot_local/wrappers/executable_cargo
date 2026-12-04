@@ -34,10 +34,24 @@ def subcommand_index(args):
     return None
 
 
+def fallback_cargo(here):
+    # brew bundle のように mise や rustup の PATH が入っていない環境から呼ばれたときに、決まった場所を探す
+    candidates = []
+    mise = shutil.which("mise")
+    if mise:
+        out = subprocess.run([mise, "which", "cargo"], capture_output=True, text=True).stdout.strip()
+        candidates.append(out)
+    candidates.append(str(Path.home() / ".cargo/bin/cargo"))
+    for path in candidates:
+        if path and os.access(path, os.X_OK) and Path(path).resolve().parent != here:
+            return path
+    return None
+
+
 def real_cargo():
     here = Path(__file__).resolve().parent
     rest = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and Path(p).resolve() != here]
-    found = shutil.which("cargo", path=os.pathsep.join(rest))
+    found = shutil.which("cargo", path=os.pathsep.join(rest)) or fallback_cargo(here)
     if not found:
         sys.exit("cargo: ラッパーを除いた PATH に本物の cargo が見つかりません")
     return found
