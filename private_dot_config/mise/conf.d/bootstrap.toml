@@ -8,6 +8,7 @@ url = "https://github.com/km-tr/docs.git"
 "~/.claude/CLAUDE.md" = { source = "~/hoge/ai-config/.agents/global-instructions.md", mode = "symlink" }
 "~/.codex/AGENTS.md" = { source = "~/hoge/ai-config/.agents/global-instructions.md", mode = "symlink" }
 "~/.pi/agent/AGENTS.md" = { source = "~/hoge/ai-config/.agents/global-instructions.md", mode = "symlink" }
+"~/.gemini/AGENTS.md" = { source = "~/hoge/ai-config/.agents/global-instructions.md", mode = "symlink" }
 # 業務リポジトリの URL は public のこのリポジトリに書かず、private の ai-config に置く
 "~/.config/mise/conf.d/work-repos.toml" = { source = "~/hoge/ai-config/.agents/mise/work-repos.toml", mode = "symlink" }
 "~/.agents/bin" = { source = "~/hoge/ai-config/.agents/bin", mode = "symlink" }
