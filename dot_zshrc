@@ -8,6 +8,8 @@ export SAVEHIST=10000
 
 export XDG_CONFIG_HOME=$HOME/.config
 
+# sccache を自分のホーム内の Unix ソケットで待たせる（~/.cargo/config.toml と同じ値）
+export SCCACHE_SERVER_UDS=$HOME/.cache/sccache.sock
 export ANDROID_HOME=$HOME/Library/Android/sdk
 path+=($ANDROID_HOME/emulator)
 path+=($ANDROID_HOME/platform-tools)

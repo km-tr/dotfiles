@@ -48,6 +48,11 @@ ai=~/hoge/ai-config
 [ -x ~/.local/bin/blacksmith ] || curl -fsSL https://get.blacksmith.sh | BLACKSMITH_INSTALL_DIR="$HOME/.local/bin" sh
 export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
 
+# watchman は <ユーザー名>-state をここに作る。複数ユーザーで使えるよう /tmp と同じ権限にする（sudo 不要、管理者が実行する）
+wm=$(brew --prefix)/var/run/watchman
+mkdir -p "$wm"
+[ "$(stat -f %Mp%Lp "$wm")" = 1777 ] || chmod 1777 "$wm"
+
 claude plugin marketplace list | grep -q "Folder ($ai)" || claude plugin marketplace add "$ai"
 claude plugin list | grep -q 'kmtr-hooks@ai-config' && claude plugin update kmtr-hooks@ai-config || claude plugin install kmtr-hooks@ai-config
 claude plugin marketplace list | grep -q 'DietrichGebert/ponytail' || claude plugin marketplace add DietrichGebert/ponytail

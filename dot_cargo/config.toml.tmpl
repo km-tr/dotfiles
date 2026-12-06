@@ -1,0 +1,9 @@
+[build]
+# Shares compiled dependencies across worktrees
+rustc-wrapper = "sccache"
+# Several worktrees build at once on 12 cores; cap each cargo so they don't swamp the machine
+jobs = 4
+
+[env]
+# 既定の 127.0.0.1:4226 は認証がなく、別ユーザーのサーバーにつながるため、自分のホーム内の Unix ソケットで待たせる
+SCCACHE_SERVER_UDS = "{{ .chezmoi.homeDir }}/.cache/sccache.sock"
