@@ -90,8 +90,10 @@ brew "pkgconf"
 # PDF rendering library (based on the xpdf-3.0 code base)
 brew "poppler"
 # Object-relational database system
-brew "postgresql@15", restart_service: :changed
+# 常駐させない。使うときに brew services start postgresql@15 で起動する
+brew "postgresql@15"
 # Persistent key-value database, with built-in net interface
+# 常駐させない。使うときに brew services start redis で起動する
 brew "redis"
 # SVG rendering tool and library
 brew "resvg"
