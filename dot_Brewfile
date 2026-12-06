@@ -142,8 +142,9 @@ cask "stats"
 cask "appandflow/tap/stim", trusted: true
 # Text editor for code, markup and prose
 cask "sublime-text"
+# Mesh VPN based on WireGuard
+cask "tailscale-app"
 # Simplify git worktree workflows with automatic branch creation, symlinks, and change syncing
 # OpenJDK distribution from Azul
 cask "zulu@17"
 mas "Bitwarden", id: 1352778147
-mas "Tailscale", id: 1475387142

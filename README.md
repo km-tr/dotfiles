@@ -12,7 +12,7 @@
 
 ## 新しい Mac での初回セットアップ
 
-始める前に App Store にサインインしておく。Brewfile の App Store アプリ（Bitwarden、Tailscale）を入れるのに使う。
+始める前に App Store にサインインしておく。Brewfile の App Store アプリ（Bitwarden）を入れるのに使う。
 
 ### 1. chezmoi を一度だけ実行する
 
