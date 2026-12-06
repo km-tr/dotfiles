@@ -18,8 +18,8 @@ url = "https://github.com/km-tr/docs.git"
 "~/.codex/agents" = { source = "~/hoge/ai-config/.codex/agents", mode = "symlink-each" }
 # 各エージェントの設定は、自分で決めたキーだけを合流させる。ツールや Orca が書くキー、Mac ごとの記録や認証には触れない
 # 配列は合流せず丸ごと置き換わるので、permissions などの一覧は ai-config 側を正とする
-"~/.claude/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/claude-settings.json", merge = true }
-"~/.codex/config.toml/ai-config" = { source = "~/hoge/ai-config/.agents/settings/codex-config.toml", merge = true }
+"~/.claude/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/claude-settings.json", merge = true, template = "tera" }
+"~/.codex/config.toml/ai-config" = { source = "~/hoge/ai-config/.agents/settings/codex-config.toml", merge = true, template = "tera" }
 "~/.pi/agent/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/pi-settings.json", merge = true }
 "~/.pi/agent/sandbox.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/pi-sandbox.json", merge = true }
 "~/.config/ccstatusline/settings.json" = { source = "~/hoge/ai-config/.agents/settings/ccstatusline.json", mode = "symlink" }
@@ -72,13 +72,21 @@ mise bootstrap --only repos --skip-dirty
 uid=$(id -u)
 launchctl disable "gui/$uid/com.kmtr.codex-update"
 launchctl bootout "gui/$uid/com.kmtr.codex-update" 2>/dev/null || true
+# Mac ごとに入れない LaunchAgent のラベルを 1 行ずつ書く git 管理外のファイル。なければ全部入れる
+skip=$ai/.agents/launchd.skip
 for src in "$ai"/launchd/*.plist; do
   label=$(basename "$src" .plist)
   [ "$label" != com.kmtr.codex-update ] || continue
   dst=~/Library/LaunchAgents/$label.plist
-  if ! cmp -s "$src" "$dst"; then
+  if [ -f "$skip" ] && grep -qxF "$label" "$skip"; then
+    launchctl bootout "gui/$uid/$label" 2>/dev/null || true
+    rm -f "$dst"
+    continue
+  fi
+  # plist は環境変数を展開しないので、ホームのパスはコピー時に置き換える
+  if ! sed "s|/Users/kmtr|$HOME|g" "$src" | cmp -s - "$dst"; then
     mkdir -p ~/Library/LaunchAgents
-    cp "$src" "$dst"
+    sed "s|/Users/kmtr|$HOME|g" "$src" > "$dst"
     launchctl bootout "gui/$uid/$label" 2>/dev/null || true
   fi
   launchctl print "gui/$uid/$label" >/dev/null 2>&1 || launchctl bootstrap "gui/$uid" "$dst"
