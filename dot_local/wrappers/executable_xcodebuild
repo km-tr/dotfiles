@@ -33,7 +33,8 @@ def needs_slot(args):
     for option, value in zip(args, args[1:]):
         if option == "-destination":
             destinations.append(next(
-                (item.removeprefix("platform=") for item in value.split(",") if item.startswith("platform=")),
+                (item.removeprefix("platform=") for item in value.removeprefix("generic/").split(",")
+                 if item.startswith("platform=")),
                 None,
             ))
         elif option == "-sdk":
@@ -55,8 +56,8 @@ def hold_until_exit(lock):
             queue.control([select.kevent(build_pid, filter=select.KQ_FILTER_PROC,
                                          flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
                                          fflags=select.KQ_NOTE_EXIT)], 0)
-            for fd in (0, 1, 2):
-                os.close(fd)
+            for fd in {0, 1, 2} - {lock, write_fd, queue.fileno()}:
+                os.closerange(fd, fd + 1)
             os.write(write_fd, b"1")
             os.close(write_fd)
             queue.control(None, 1)
