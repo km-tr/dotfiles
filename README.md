@@ -119,7 +119,7 @@ ls -l ~/.claude/CLAUDE.md       # ai-config への symlink
 | 別の Mac での変更を取り込む | `msync`（下の「Mac の間の同期」） |
 | アプリや CLI を入れた・消した後に Brewfile へ反映する | `bbd` の後に `chezmoi re-add ~/.Brewfile` してコミット |
 | mise のツールを更新して dotfiles へ反映する | `mup`（APM を含むツールの更新、`chezmoi re-add`、push まで） |
-| Claude・Codex・Pi の設定を各 Mac で変えた値を ai-config に戻す | `settings-capture`（ai-config の `.agents/settings/` にあるキーだけを書き戻し、差分を見せて止まる。コミットと push は手で行う） |
+| Claude・Codex・Pi・Antigravity の設定を各 Mac で変えた値を ai-config に戻す | `settings-capture`（ai-config の `.agents/settings/` にあるキーだけを書き戻し、差分を見せて止まる。コミットと push は手で行う） |
 | ai-config の APM のスキルを更新する | `apmup`（`apm update`、スキルが消えていないかの確認、APM のファイルだけのコミット、push まで） |
 | 同時に走る cargo build の本数を変える | `CARGO_GLOBAL_SLOTS=3 cargo build`。既定はユーザーごとに 2 本で、別のユーザーとは枠を分け合わない（枠は各ユーザーの `~/.cache/cargo-global-slots` に置く）。0 なら無制限。build 系だけが枠に入って優先度が下がり、`run` は build の間だけ枠を持つ。`fmt` や `metadata` は待たない。起動済みのシェルやエージェントのセッションは、開き直すまでラッパーを通らない（ラッパーは `~/.local/wrappers/cargo`） |
 | Brewfile の内容をまとめて入れる | `brew bundle --global` |

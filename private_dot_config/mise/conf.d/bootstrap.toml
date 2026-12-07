@@ -22,6 +22,7 @@ url = "https://github.com/km-tr/docs.git"
 "~/.codex/config.toml/ai-config" = { source = "~/hoge/ai-config/.agents/settings/codex-config.toml", merge = true, template = "tera" }
 "~/.pi/agent/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/pi-settings.json", merge = true }
 "~/.pi/agent/sandbox.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/pi-sandbox.json", merge = true }
+"~/.gemini/antigravity-cli/settings.json/ai-config" = { source = "~/hoge/ai-config/.agents/settings/antigravity-settings.json", merge = true, template = "tera" }
 "~/.config/ccstatusline/settings.json" = { source = "~/hoge/ai-config/.agents/settings/ccstatusline.json", mode = "symlink" }
 
 # repos の clone より前に Homebrew・gh を揃え、private の docs を gh の認証で clone できるようにする
