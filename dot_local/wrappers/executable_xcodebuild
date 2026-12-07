@@ -1,0 +1,99 @@
+#!/usr/bin/python3
+import fcntl
+import os
+import select
+import shutil
+import sys
+from pathlib import Path
+
+QUERIES = {
+    "-help", "--help", "-usage", "-version", "-list", "-showsdks",
+    "-showBuildSettings", "-showBuildSettingsForIndex", "-showdestinations",
+    "-showTestPlans", "-showBuildOperations", "-find-executable", "-find-library",
+    "-checkFirstLaunchStatus",
+}
+OTHER_OPERATIONS = {
+    "-license", "-runFirstLaunch", "-downloadPlatform", "-downloadAllPlatforms",
+    "-importPlatform", "-downloadComponent", "-importComponent", "-showComponent",
+    "-deleteComponent", "-prepareDeviceSupport", "-exportLocalizations",
+    "-importLocalizations", "-create-xcframework", "-exportNotarizedApp",
+    "-resolvePackageDependencies",
+}
+OTHER_PLATFORMS = {"macOS", "tvOS", "tvOS Simulator",
+                   "watchOS", "watchOS Simulator", "visionOS", "visionOS Simulator"}
+OTHER_SDKS = ("macosx", "appletvos", "appletvsimulator", "watchos", "watchsimulator",
+              "xros", "xrsimulator", "driverkit")
+
+
+def needs_slot(args):
+    if (QUERIES | OTHER_OPERATIONS).intersection(args):
+        return False
+    destinations = []
+    sdks = []
+    for option, value in zip(args, args[1:]):
+        if option == "-destination":
+            destinations.append(next(
+                (item.removeprefix("platform=") for item in value.split(",") if item.startswith("platform=")),
+                None,
+            ))
+        elif option == "-sdk":
+            sdks.append(Path(value).stem.lower())
+    if any(destinations):
+        return any(platform not in OTHER_PLATFORMS for platform in destinations)
+    return not sdks or any(not sdk.startswith(OTHER_SDKS) for sdk in sdks)
+
+
+def hold_until_exit(lock):
+    # exec 先や Xcode のサービスへロックを渡さず、同じ PID の終了まで保持する
+    build_pid = os.getpid()
+    read_fd, write_fd = os.pipe()
+    if os.fork() == 0:
+        try:
+            os.setsid()
+            os.close(read_fd)
+            queue = select.kqueue()
+            queue.control([select.kevent(build_pid, filter=select.KQ_FILTER_PROC,
+                                         flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                                         fflags=select.KQ_NOTE_EXIT)], 0)
+            for fd in (0, 1, 2):
+                os.close(fd)
+            os.write(write_fd, b"1")
+            os.close(write_fd)
+            queue.control(None, 1)
+        finally:
+            os.close(lock)
+            os._exit(0)
+    os.close(write_fd)
+    try:
+        if not os.read(read_fd, 1):
+            raise OSError("ビルドの終了を監視できません")
+    finally:
+        os.close(read_fd)
+
+
+def main():
+    args = sys.argv[1:]
+    here = Path(__file__).resolve().parent
+    rest = [p for p in os.get_exec_path() if Path(p).resolve() != here]
+    real = shutil.which("xcodebuild", path=os.pathsep.join(rest)) or "/usr/bin/xcodebuild"
+    if not needs_slot(args):
+        os.execv(real, ["xcodebuild", *args])
+
+    root = Path.home() / ".cache"
+    root.mkdir(exist_ok=True)
+    with (root / "xcodebuild-ios.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("xcodebuild: 前の iOS ビルドが終わるまで待ちます", file=sys.stderr)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        hold_until_exit(lock.fileno())
+        os.execv(real, ["xcodebuild", *args])
+
+
+try:
+    main()
+except KeyboardInterrupt:
+    sys.exit(130)
+except OSError as error:
+    sys.exit(f"xcodebuild: {error}")
