@@ -12,6 +12,7 @@ url = "https://github.com/km-tr/docs.git"
 # 業務リポジトリの URL は public のこのリポジトリに書かず、private の ai-config に置く
 "~/.config/mise/conf.d/work-repos.toml" = { source = "~/hoge/ai-config/.agents/mise/work-repos.toml", mode = "symlink" }
 "~/.agents/bin" = { source = "~/hoge/ai-config/.agents/bin", mode = "symlink" }
+"~/.local/bin/grok-with-gh" = { source = "~/hoge/ai-config/scripts/grok-with-gh", mode = "symlink" }
 "~/.agents/skills" = { source = "~/hoge/ai-config/.agents/skills", mode = "symlink" }
 "~/.agents/hooks" = { source = "~/hoge/ai-config/.agents/hooks", mode = "symlink" }
 "~/.claude/skills" = { source = "~/.agents/skills", mode = "symlink" }
