@@ -1,0 +1,5 @@
+#!/bin/sh
+# sccache は渡された CARGO_ で始まる環境変数をすべてキャッシュキーに含めるため、
+# cargo-output が target-dir ごとに変える値やグローバル枠の印を外し、別の target-dir でも依存をヒットさせる
+# cc-rs は RUSTC_WRAPPER のファイル名が sccache のときだけ C コンパイルにも使うので、名前を sccache に保つ
+exec env -u CARGO_TARGET_DIR -u CARGO_BUILD_TARGET_DIR -u CARGO_BUILD_BUILD_DIR -u CARGO_GLOBAL_SLOT_HELD sccache "$@"
