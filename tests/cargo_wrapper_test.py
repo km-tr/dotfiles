@@ -8,9 +8,17 @@ from pathlib import Path
 
 WRAPPER = Path(__file__).resolve().parent.parent / "dot_local/wrappers/executable_cargo"
 # build は HOLD_BUILD の間だけ release ファイルができるまで居座り、run は release までプログラムとして動き続ける
+# test は --no-run がコンパイル、それ以外がテスト実行で、後者は HOLD_TEST の間 release まで居座り testrun を残す
 FAKE = """#!/bin/sh
 trap 'exit 130' INT TERM
 echo $$ > "$RELEASE.$1.pid"
+[ -n "$MARK" ] && echo "$MARK" >> "$RELEASE.order"
+if [ "$1" = test ]; then
+  case " $* " in
+    *" --no-run "*) [ -n "$FAIL_BUILD" ] && exit 3 ;;
+    *) touch "$RELEASE.testrun"; [ -n "$HOLD_TEST" ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done ;;
+  esac
+fi
 [ "$1" = check ] && ps -o pri= -p $$
 [ "$1" = build ] && [ -n "$FAIL_BUILD" ] && exit 3
 [ "$1" = build ] && [ -n "$HOLD_BUILD" ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done
@@ -29,7 +37,6 @@ class CargoWrapperTest(unittest.TestCase):
         fake.chmod(0o755)
         self.env = os.environ | {
             "PATH": f"{WRAPPER.parent}:{tmp / 'bin'}:{os.environ['PATH']}",
-            "CARGO_GLOBAL_SLOTS": "2",
             "CARGO_GLOBAL_SLOTS_DIR": str(tmp / "slots"),
             "RELEASE": str(tmp / "release"),
             "HOLD_BUILD": "1",
@@ -73,19 +80,46 @@ class CargoWrapperTest(unittest.TestCase):
                 os.close(fd)
         return held
 
-    def test_third_build_waits_until_a_slot_frees(self):
-        first, second = self.start("build"), self.start("build")
-        self.wait_for(lambda: self.slots_held() == 2)
-        third = self.start("build")
+    def queued(self):
+        return len(list((self.tmp / "slots/queue").glob("ticket-*")))
+
+    def test_fourth_build_waits_until_a_default_slot_frees(self):
+        procs = [self.start("build") for _ in range(3)]
+        self.wait_for(lambda: self.slots_held() == 3)
+        fourth = self.start("build")
         time.sleep(1)
-        self.assertIsNone(third.poll())
+        self.assertIsNone(fourth.poll())
         (self.tmp / "release").touch()
-        out, err = third.communicate(timeout=5)
+        out, err = fourth.communicate(timeout=5)
         self.assertIn("real:build", out)
-        self.assertIn("待ちます", err)
-        for proc in (first, second):
+        self.assertIn("上限 (3 本)", err)
+        for proc in procs:
             self.assertEqual(proc.wait(timeout=5), 0)
             self.assertNotIn("待ちます", proc.stderr.read())
+
+    def test_waiters_get_the_slot_in_arrival_order(self):
+        self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="holder")
+        self.wait_for(lambda: self.slots_held() == 1)
+        waiters = []
+        for n in range(1, 5):
+            waiters.append(self.start("build", CARGO_GLOBAL_SLOTS="1", MARK=str(n)))
+            self.wait_for(lambda: self.queued() == n)
+        (self.tmp / "release").touch()
+        for waiter in waiters:
+            self.assertEqual(waiter.wait(timeout=10), 0)
+        self.assertEqual((self.tmp / "release.order").read_text().split(), ["holder", "1", "2", "3", "4"])
+
+    def test_killed_head_waiter_does_not_block_the_next_one(self):
+        self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="holder")
+        self.wait_for(lambda: self.slots_held() == 1)
+        head = self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="head")
+        self.wait_for(lambda: self.queued() == 1)
+        next_waiter = self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="next")
+        self.wait_for(lambda: self.queued() == 2)
+        os.kill(head.pid, signal.SIGKILL)
+        (self.tmp / "release").touch()
+        self.assertEqual(next_waiter.wait(timeout=5), 0)
+        self.assertEqual((self.tmp / "release.order").read_text().split(), ["holder", "next"])
 
     def test_killing_the_holder_frees_the_slot(self):
         holder = self.start("build", CARGO_GLOBAL_SLOTS="1")
@@ -119,6 +153,31 @@ class CargoWrapperTest(unittest.TestCase):
         out, _ = run.communicate(timeout=5)
         self.assertEqual(run.returncode, 3)
         self.assertFalse((self.tmp / "release.run.pid").exists())
+
+    def test_test_compiles_in_the_slot_and_runs_tests_after_freeing_it(self):
+        for sub in ("test", "t"):
+            out, _ = self.start(sub, "--lib", "foo", "--", "--nocapture", HOLD_BUILD="").communicate(timeout=5)
+            self.assertEqual(out.splitlines(), [f"real:{sub} --lib foo --no-run", f"real:{sub} --lib foo -- --nocapture"])
+        self.assertEqual(self.slots_held(), 0)
+
+    def test_test_does_not_hold_the_slot_while_tests_run(self):
+        run = self.start("test", HOLD_BUILD="", HOLD_TEST="1", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: (self.tmp / "release.testrun").exists())
+        self.assertEqual(self.slots_held(), 0)
+        (self.tmp / "release").touch()
+        self.assertEqual(run.wait(timeout=5), 0)
+
+    def test_test_runs_once_when_it_cannot_split_compile_and_run(self):
+        for args in (("test", "--no-run", "--", "x"), ("test", "--doc"), ("test", "--help"), ("test", "-h"),
+                     ("nextest", "run")):
+            out, _ = self.start(*args, HOLD_BUILD="").communicate(timeout=5)
+            self.assertEqual(out.splitlines(), [f"real:{' '.join(args)}"])
+
+    def test_test_stops_with_the_exit_code_of_a_failed_compile(self):
+        run = self.start("test", "--", "x", FAIL_BUILD="1", HOLD_BUILD="")
+        run.communicate(timeout=5)
+        self.assertEqual(run.returncode, 3)
+        self.assertFalse((self.tmp / "release.testrun").exists())
 
     def test_ctrl_c_stops_the_child_and_exits_130_without_traceback(self):
         build = self.start("build", CARGO_GLOBAL_SLOTS="1")
