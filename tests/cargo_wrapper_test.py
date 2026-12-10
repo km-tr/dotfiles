@@ -8,12 +8,12 @@ from pathlib import Path
 
 WRAPPER = Path(__file__).resolve().parent.parent / "dot_local/wrappers/executable_cargo"
 # build は HOLD_BUILD の間だけ release ファイルができるまで居座り、run は release までプログラムとして動き続ける
-# test は --no-run がコンパイル、それ以外がテスト実行で、後者は HOLD_TEST の間 release まで居座り testrun を残す
+# test と nextest は --no-run がコンパイル、それ以外がテスト実行で、後者は HOLD_TEST の間 release まで居座り testrun を残す
 FAKE = """#!/bin/sh
 trap 'exit 130' INT TERM
 echo $$ > "$RELEASE.$1.pid"
 [ -n "$MARK" ] && echo "$MARK" >> "$RELEASE.order"
-if [ "$1" = test ]; then
+if [ "$1" = test ] || [ "$1" = nextest ]; then
   case " $* " in
     *" --no-run "*) [ -n "$FAIL_BUILD" ] && exit 3 ;;
     *) touch "$RELEASE.testrun"; [ -n "$HOLD_TEST" ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done ;;
@@ -109,6 +109,28 @@ class CargoWrapperTest(unittest.TestCase):
             self.assertEqual(waiter.wait(timeout=10), 0)
         self.assertEqual((self.tmp / "release.order").read_text().split(), ["holder", "1", "2", "3", "4"])
 
+    def test_waiter_with_more_slots_takes_a_free_slot_ahead_of_a_one_slot_waiter(self):
+        self.start("build", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: self.slots_held() == 1)
+        one_slot = self.start("build", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: self.queued() == 1)
+        # 先頭が slot-0 だけを待っていても、既定の 3 本の待機者は空いている slot-1 / slot-2 を取れる
+        out, _ = self.start("build", HOLD_BUILD="").communicate(timeout=5)
+        self.assertIn("real:build", out)
+        self.assertIsNone(one_slot.poll())
+
+    def test_one_slot_waiter_does_not_overtake_an_earlier_waiter_for_the_same_slot(self):
+        for _ in range(3):
+            self.start("build")
+        self.wait_for(lambda: self.slots_held() == 3)
+        self.start("build", MARK="wide")
+        self.wait_for(lambda: self.queued() == 1)
+        narrow = self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="narrow")
+        self.wait_for(lambda: self.queued() == 2)
+        (self.tmp / "release").touch()
+        self.assertEqual(narrow.wait(timeout=5), 0)
+        self.assertEqual((self.tmp / "release.order").read_text().split(), ["wide", "narrow"])
+
     def test_killed_head_waiter_does_not_block_the_next_one(self):
         self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="holder")
         self.wait_for(lambda: self.slots_held() == 1)
@@ -169,9 +191,35 @@ class CargoWrapperTest(unittest.TestCase):
 
     def test_test_runs_once_when_it_cannot_split_compile_and_run(self):
         for args in (("test", "--no-run", "--", "x"), ("test", "--doc"), ("test", "--help"), ("test", "-h"),
-                     ("nextest", "run")):
+                     ("test", "--message-format=json"), ("test", "--message-format", "json")):
             out, _ = self.start(*args, HOLD_BUILD="").communicate(timeout=5)
             self.assertEqual(out.splitlines(), [f"real:{' '.join(args)}"])
+
+    def test_nextest_run_compiles_in_the_slot_and_runs_tests_after_freeing_it(self):
+        for args in (("nextest", "run"), ("nextest", "r"), ("nextest", "--color", "never", "run")):
+            out, _ = self.start(*args, "-E", "test(a)", "foo", "--", "--nocapture", HOLD_BUILD="").communicate(timeout=5)
+            self.assertEqual(out.splitlines(), [f"real:{' '.join(args)} -E test(a) foo --no-run",
+                                                f"real:{' '.join(args)} -E test(a) foo -- --nocapture"])
+        run = self.start("nextest", "run", HOLD_BUILD="", HOLD_TEST="1", CARGO_GLOBAL_SLOTS="1")
+        self.wait_for(lambda: (self.tmp / "release.testrun").exists())
+        self.assertEqual(self.slots_held(), 0)
+        (self.tmp / "release").touch()
+        self.assertEqual(run.wait(timeout=5), 0)
+
+    def test_nextest_runs_once_when_it_cannot_split_compile_and_run(self):
+        for args in (("nextest", "list"), ("nextest", "run", "--no-run"), ("nextest", "run", "--help"),
+                     ("nextest", "run", "-h"), ("nextest", "--version"), ("nextest", "run", "--archive-file", "a.tar.zst"),
+                     ("nextest", "run", "--cargo-message-format=json"), ("nextest", "run", "--message-format", "libtest-json"),
+                     ("nextest", "run", "--no-fail-fast"), ("nextest", "run", "--max-fail", "1"),
+                     ("nextest", "run", "--debugger", "gdb"), ("nextest", "run", "-R", "latest")):
+            out, _ = self.start(*args, HOLD_BUILD="").communicate(timeout=5)
+            self.assertEqual(out.splitlines(), [f"real:{' '.join(args)}"])
+
+    def test_nextest_stops_with_the_exit_code_of_a_failed_compile(self):
+        run = self.start("nextest", "run", "--", "x", FAIL_BUILD="1", HOLD_BUILD="")
+        run.communicate(timeout=5)
+        self.assertEqual(run.returncode, 3)
+        self.assertFalse((self.tmp / "release.testrun").exists())
 
     def test_test_stops_with_the_exit_code_of_a_failed_compile(self):
         run = self.start("test", "--", "x", FAIL_BUILD="1", HOLD_BUILD="")

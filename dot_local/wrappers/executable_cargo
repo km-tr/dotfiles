@@ -21,14 +21,25 @@ HEAVY = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench",
          "nextest", "rustc", "rustdoc", "fix", "install", "package", "publish", "llvm-cov"}
 # 値を別の引数で取るグローバルオプション
 VALUE_OPTIONS = {"-Z", "-C", "--config", "--color"}
+NEXTEST_VALUE_OPTIONS = {"--color", "--manifest-path", "--config-file", "--user-config-file",
+                         "--tool-config-file", "-P", "--profile"}
+# これらがあると --no-run を足せない（nextest は --no-run と併用不可）か、足すと出力が二重になる、またはビルドしない
+# shortcut: -vR のような短いオプションの束ねは見ない、-R を束ねたときは --no-run 側で失敗しうる、必要になったら展開する
+SPLIT_BLOCKERS = {"--no-run", "--help", "-h", "--message-format"}
+# doctest は --no-run できない
+TEST_SPLIT_BLOCKERS = SPLIT_BLOCKERS | {"--doc"}
+NEXTEST_SPLIT_BLOCKERS = SPLIT_BLOCKERS | {
+    "--version", "-V", "--archive-file", "--binaries-metadata", "--cargo-metadata", "--unit-graph",
+    "--cargo-message-format", "--fail-fast", "--no-fail-fast", "--max-fail", "--debugger", "--tracer",
+    "-R", "--rerun"}
 
 
-def subcommand_index(args):
+def subcommand_index(args, value_options=VALUE_OPTIONS):
     skip = False
     for index, arg in enumerate(args):
         if skip:
             skip = False
-        elif arg in VALUE_OPTIONS:
+        elif arg in value_options:
             skip = True
         elif not arg.startswith(("-", "+")):
             return index
@@ -65,18 +76,21 @@ def slot_limit():
         return 3
 
 
-def take_ticket(queue):
+def take_ticket(queue, limit):
     # 作成と flock の間に他の待機者が死んだ票と見誤らないよう、隠し名で flock してから票の名前に改名する
     fd = os.open(f"{queue}/.{os.getpid()}", os.O_RDWR | os.O_CREAT, 0o600)
     fcntl.flock(fd, fcntl.LOCK_EX)
-    path = f"{queue}/ticket-{time.time_ns():020d}-{os.getpid()}"
+    # 後続の待機者が、先着の待機者が狙う枠を知れるよう票の名前に枠数を入れる
+    path = f"{queue}/ticket-{time.time_ns():020d}-{os.getpid()}-{limit}"
     os.rename(f"{queue}/.{os.getpid()}", path)
     return fd, path
 
 
-def is_head(queue, mine):
-    # 先着の票が生きていれば自分は先頭でない
+def claimed_slots(queue, mine):
+    # 先着の生きている待機者が狙う枠の数を返す（枠 0 から数えて、その本数ぶんは譲る）
+    # 枠数の小さい待機者が空き枠を持つ後続を止めないよう、狙う枠だけを塞ぐ
     # flock が取れる票は持ち主が死んでいるので掃除して飛ばす
+    claimed = 0
     for name in sorted(os.listdir(queue)):
         path = f"{queue}/{name}"
         if not name.startswith("ticket-") or path >= mine:
@@ -88,13 +102,13 @@ def is_head(queue, mine):
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return False
+            claimed = max(claimed, int(name.rsplit("-", 1)[1]))
         else:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(path)
         finally:
             os.close(fd)
-    return True
+    return claimed
 
 
 def acquire(limit):
@@ -103,7 +117,7 @@ def acquire(limit):
     try:
         os.makedirs(queue, exist_ok=True)
         fds = [os.open(f"{root}/slot-{n}.lock", os.O_RDWR | os.O_CREAT, 0o600) for n in range(limit)]
-        ticket, path = take_ticket(queue)
+        ticket, path = take_ticket(queue, limit)
     except OSError as error:
         # 枠が使えなくても build は止めない
         print(f"cargo: 枠のロックを用意できないため制限なしで実行します ({error})", file=sys.stderr)
@@ -111,14 +125,13 @@ def acquire(limit):
     announced = polled = False
     try:
         while True:
-            # 先頭の待機者だけが枠を取りに行くので、後から来た build が追い越せない
-            if is_head(queue, path):
-                for fd in fds:
-                    try:
-                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    except BlockingIOError:
-                        continue
-                    return fd
+            # 先着の待機者が狙う枠は取らないので、同じ枠を狙う build は追い越せず、狙わない枠は空いていれば取れる
+            for fd in fds[claimed_slots(queue, path):]:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                return fd
             # 同時に来た build の票が先にあるだけで枠は空いていることがあるので、1 周目は黙って待つ
             if polled and not announced:
                 print(f"cargo: 同時 build が上限 ({limit} 本) のため、前の build が終わるまで待ちます", file=sys.stderr)
@@ -170,6 +183,24 @@ def run_in_slot(command, lock):
     return 130 if state["interrupted"] else status if status >= 0 else 128 - status
 
 
+def compile_only(args, index):
+    # test / nextest run をコンパイルだけにした引数を返す、分けられないときは None
+    # -- 以降はテスト実行側の引数なので --no-run には渡さない
+    end = args.index("--") if "--" in args else len(args)
+    rest = args[index + 1:end]
+    blockers = TEST_SPLIT_BLOCKERS
+    if args[index] == "nextest":
+        sub = subcommand_index(rest, NEXTEST_VALUE_OPTIONS)
+        if sub is None or rest[sub] not in ("run", "r"):
+            return None
+        blockers = NEXTEST_SPLIT_BLOCKERS
+    elif args[index] not in ("test", "t"):
+        return None
+    if {arg.split("=", 1)[0] for arg in rest} & blockers:
+        return None
+    return [*args[:end], "--no-run"]
+
+
 def main():
     args = sys.argv[1:]
     real = real_cargo()
@@ -186,15 +217,13 @@ def main():
             sys.exit(status)
         # exec で lock の記述子が閉じ、枠が空く
         os.execv(real, ["cargo", *args])
-    if args[index] in ("test", "t"):
+    compile_args = compile_only(args, index)
+    if compile_args:
         # テストの実行中は枠を握らないよう、コンパイルだけ枠の中で行う
-        # doctest は --no-run できず、--no-run や --help はそれだけで完結するので分けない
-        end = args.index("--") if "--" in args else len(args)
-        if not {"--no-run", "--doc", "--help", "-h"} & set(args[index + 1:end]):
-            status = run_in_slot([real, *args[:end], "--no-run"], lock)
-            if status:
-                sys.exit(status)
-            os.execv(real, ["cargo", *args])
+        status = run_in_slot([real, *compile_args], lock)
+        if status:
+            sys.exit(status)
+        os.execv(real, ["cargo", *args])
     sys.exit(run_in_slot([real, *args], lock))
 
 
