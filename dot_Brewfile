@@ -1,4 +1,5 @@
 tap "appandflow/tap"
+tap "homebrew/autoupdate"
 tap "km-tr/tap"
 tap "olets/tap"
 tap "stablyai/orca"

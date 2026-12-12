@@ -30,7 +30,7 @@ chezmoi は設定ファイルを配置した後、`run_once_after_mise-bootstrap
 
 `~/.config/mise/conf.d/bootstrap.toml` に従って、次を順に行う。何度実行しても、足りないものだけを入れる。
 
-1. Homebrew を入れ、Brewfile のうち入っていないものを入れる（既存のパッケージは更新しない）。gh にログインする
+1. Homebrew を入れ、Brewfile のうち入っていないものを入れる（既存のパッケージは更新しない）。`brew autoupdate` が動いていなければ 12 時間ごとの `brew update` を始める（カタログの取得だけで `--upgrade` はなし）。gh にログインする
 2. `~/hoge/ai-config` と `~/docs` を clone し、`~/.claude/CLAUDE.md` や `~/.agents/skills` などの symlink を張る
    - 業務のリポジトリは、private の ai-config にある `.agents/mise/work-repos.toml` に書いてある。`bootstrap` タスクが repos をもう一度実行して clone する
    - Claude・Codex・Pi の設定のうち、ai-config の `.agents/settings/` に書いたキー（権限、好み、モデル）を各設定ファイルに合流させる。ほかのキー、認証、Mac ごとの記録には触れない
@@ -117,7 +117,10 @@ ls -l ~/.claude/CLAUDE.md       # ai-config への symlink
 |---|---|
 | ローカルで編集した設定を反映する | `chezmoi apply` |
 | 別の Mac での変更を取り込む | `msync`（下の「Mac の間の同期」） |
-| アプリや CLI を入れた・消した後に Brewfile へ反映する | `bbd` の後に `chezmoi re-add ~/.Brewfile` してコミット |
+| アプリや CLI を Brewfile に足して入れる | `bba [--cask] <name>`（`brew bundle add --global`、`install --no-upgrade`、`chezmoi re-add ~/.Brewfile`。コミットは手で行う） |
+| Brewfile から外す | `bbr [--cask] <name>`（`brew bundle remove --global`、`chezmoi re-add ~/.Brewfile`、続けて `brew bundle cleanup --global` の dry-run で削除候補を表示する。アンインストールは候補を確認して手で行う） |
+| 手で入れた・消した結果をまとめて Brewfile へ反映する | `bbd` の後に `chezmoi re-add ~/.Brewfile` してコミット |
+| Homebrew のカタログ（`brew update`）の自動取得を確認する | `brew autoupdate status`（12 時間ごと、`--upgrade` なし。パッケージの更新は手で行う） |
 | mise のツールを更新して dotfiles へ反映する | `mup`（APM を含むツールの更新、`chezmoi re-add`、push まで） |
 | Claude・Codex・Pi・Antigravity の設定を各 Mac で変えた値を ai-config に戻す | `settings-capture`（ai-config の `.agents/settings/` にあるキーだけを書き戻し、差分を見せて止まる。コミットと push は手で行う） |
 | ai-config の APM のスキルを更新する | `apmup`（`apm update`、スキルが消えていないかの確認、APM のファイルだけのコミット、push まで） |

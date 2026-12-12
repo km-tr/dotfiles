@@ -37,6 +37,8 @@ fi
 eval "$(/opt/homebrew/bin/brew shellenv)"
 # 足りないものだけ入れる。既存のパッケージの更新は bootstrap ではしない
 brew bundle check --global --no-upgrade >/dev/null || brew bundle install --global --no-upgrade
+# カタログ（brew update）だけ 12 時間ごとに取得する。--upgrade は付けず、パッケージは自動で上げない
+brew autoupdate status 2>/dev/null | grep -q 'installed and running' || brew autoupdate start 43200
 gh auth status >/dev/null 2>&1 || gh auth login --web --git-protocol https
 '''
 
