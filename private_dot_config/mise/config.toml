@@ -18,7 +18,7 @@ rust = "1.100.1"
 "github:mitsuhiko/systemfd" = "0.4.6"
 "github:watchexec/cargo-watch" = "8.5.3"
 # macOS では Pi の Bun ネイティブ版が ssh-agent ソケットの実パスを取得できない
-"npm:@earendil-works/pi-coding-agent" = "1.9.1"
+"npm:@earendil-works/pi-coding-agent" = "1.10.0"
 "npm:@playwright/cli" = "0.1.26"
 "npm:@sakasegawa/ncli" = { version = "0.3.3", allow_low_downloads = "true" }
 "npm:agent-browser" = "0.45.0"
