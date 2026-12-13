@@ -116,6 +116,7 @@ brew "km-tr/tap/worktree-link", trusted: true
 brew "olets/tap/zsh-abbr", trusted: true
 # Tools for building Android applications
 cask "android-studio"
+cask "casement-home"
 # Anthropic's official Claude AI desktop app
 cask "claude"
 # Screen capturing tool
@@ -145,6 +146,7 @@ cask "appandflow/tap/stim", trusted: true
 cask "sublime-text"
 # Mesh VPN based on WireGuard
 cask "tailscale-app"
+cask "yosei"
 # Simplify git worktree workflows with automatic branch creation, symlinks, and change syncing
 # OpenJDK distribution from Azul
 cask "zulu@17"
