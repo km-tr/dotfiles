@@ -151,3 +151,7 @@ cask "yosei"
 # OpenJDK distribution from Azul
 cask "zulu@17"
 mas "Bitwarden", id: 1352778147
+# Cross-platform make
+brew "cmake"
+# Little helper to run CNCF's k3s in Docker
+brew "k3d"
