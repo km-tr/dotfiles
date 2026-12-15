@@ -49,7 +49,16 @@ bootstrap の後に手で行うこと:
 - claude.ai の組織から配布される plugin は、claude.ai へのログインで入る
 - CUA Driver で GUI を操作するには、`cua-driver permissions grant` を実行し、アクセシビリティと画面収録を許可する。 [CUA Driver の権限設定](https://cua.ai/docs/cua-driver/reference/cli/serve-and-configure#cua-driver-permissions-grant)
 - Ego Lite を開き、初回の案内に沿って公式スキルと CLI の設定を済ませる。Chrome からの移行は、必要な場合だけ行う。 [Ego Lite の初回セットアップ](https://www.egolite.ai/document/en/docs/quick-start)
-- 別の Mac から操作する場合は、「システム設定 → 一般 → 共有」で「画面共有」をオンにする。「アクセスを許可」で「次のユーザのみ」を選び、使うアカウントを追加する。最初は同じ LAN にいる別の Mac の Finder で、「ネットワーク」から対象の Mac を選び、「画面を共有」で接続を確かめる。 [Apple の設定手順](https://support.apple.com/ja-jp/guide/mac-help/-mh11848/mac)
+- MacBook で SSH 接続やバックグラウンド処理が途切れないように、AC 電源に接続している間だけ本体とディスクの自動スリープを無効にする。バッテリー駆動時はこれまでどおりスリープする。
+
+  ```sh
+  sudo pmset -c sleep 0 disksleep 0
+  ```
+
+- 別の Mac から操作する場合は、次の手順で画面共有（Screen Sharing）を設定する。 [Apple の設定手順](https://support.apple.com/ja-jp/guide/mac-help/-mh11848/mac)
+  1. 操作される側の Mac で「システム設定 → 一般 → 共有」を開き、「画面共有」をオンにする。
+  2. 「画面共有」の情報ボタンをクリックし、「アクセスを許可」で「次のユーザのみ」を選ぶ。接続に使うアカウントを追加する。
+  3. 同じ LAN 上の別の Mac で Finder を開き、「ネットワーク」から対象の Mac を選ぶ。「画面を共有」をクリックして接続を確かめる。
 
 mise では、ncli のダウンロード数チェックの例外を、パッケージ単位で設定している。
 
