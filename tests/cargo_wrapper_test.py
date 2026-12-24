@@ -19,7 +19,7 @@ if [ "$1" = test ] || [ "$1" = nextest ]; then
     *) touch "$RELEASE.testrun"; [ -n "$HOLD_TEST" ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done ;;
   esac
 fi
-[ "$1" = check ] && ps -o pri= -p $$
+[ "$1" = check ] && ps -o nice= -p $$
 [ "$1" = build ] && [ -n "$FAIL_BUILD" ] && exit 3
 [ "$1" = build ] && [ -n "$HOLD_BUILD" ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done
 [ "$1" = run ] && while [ ! -e "$RELEASE" ]; do sleep 0.05; done
@@ -83,19 +83,44 @@ class CargoWrapperTest(unittest.TestCase):
     def queued(self):
         return len(list((self.tmp / "slots/queue").glob("ticket-*")))
 
-    def test_fourth_build_waits_until_a_default_slot_frees(self):
-        procs = [self.start("build") for _ in range(3)]
-        self.wait_for(lambda: self.slots_held() == 3)
-        fourth = self.start("build")
+    def test_fifth_build_waits_until_a_default_slot_frees(self):
+        procs = [self.start("build") for _ in range(4)]
+        self.wait_for(lambda: self.slots_held() == 4)
+        fifth = self.start("build")
         time.sleep(1)
-        self.assertIsNone(fourth.poll())
+        self.assertIsNone(fifth.poll())
         (self.tmp / "release").touch()
-        out, err = fourth.communicate(timeout=5)
+        out, err = fifth.communicate(timeout=5)
         self.assertIn("real:build", out)
-        self.assertIn("上限 (3 本)", err)
+        self.assertIn("上限 (4 本)", err)
         for proc in procs:
             self.assertEqual(proc.wait(timeout=5), 0)
             self.assertNotIn("待ちます", proc.stderr.read())
+
+    def open_slot_files(self, proc):
+        out = subprocess.run(["/usr/sbin/lsof", "-a", "-p", str(proc.pid), "-d", "0-255", "-Fn"],
+                             text=True, capture_output=True).stdout
+        # 1 件も拾えないときに、lsof の失敗と閉じ済みを取り違えないようにする
+        self.assertIn("\nf0\n", out)
+        return [Path(line).name for line in out.splitlines() if "/slot-" in line]
+
+    def test_holder_keeps_only_its_own_slot_file_open(self):
+        order = self.tmp / "release.order"
+        first = self.start("build", MARK="first")
+        self.wait_for(order.exists)
+        second = self.start("build", MARK="second")
+        self.wait_for(lambda: "second" in order.read_text())
+        self.assertEqual(self.open_slot_files(first), ["slot-0.lock"])
+        self.assertEqual(self.open_slot_files(second), ["slot-1.lock"])
+
+    def test_no_slot_file_stays_open_when_the_locks_cannot_be_prepared(self):
+        (self.tmp / "slots/slot-2.lock").mkdir(parents=True)
+        build = self.start("build")
+        self.wait_for((self.tmp / "release.build.pid").exists)
+        self.assertEqual(self.open_slot_files(build), [])
+        (self.tmp / "release").touch()
+        _, err = build.communicate(timeout=5)
+        self.assertIn("制限なしで実行します", err)
 
     def test_waiters_get_the_slot_in_arrival_order(self):
         self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="holder")
@@ -114,15 +139,15 @@ class CargoWrapperTest(unittest.TestCase):
         self.wait_for(lambda: self.slots_held() == 1)
         one_slot = self.start("build", CARGO_GLOBAL_SLOTS="1")
         self.wait_for(lambda: self.queued() == 1)
-        # 先頭が slot-0 だけを待っていても、既定の 3 本の待機者は空いている slot-1 / slot-2 を取れる
+        # 先頭が slot-0 だけを待っていても、既定の 4 本の待機者は空いている slot-1 以降を取れる
         out, _ = self.start("build", HOLD_BUILD="").communicate(timeout=5)
         self.assertIn("real:build", out)
         self.assertIsNone(one_slot.poll())
 
     def test_one_slot_waiter_does_not_overtake_an_earlier_waiter_for_the_same_slot(self):
-        for _ in range(3):
+        for _ in range(4):
             self.start("build")
-        self.wait_for(lambda: self.slots_held() == 3)
+        self.wait_for(lambda: self.slots_held() == 4)
         self.start("build", MARK="wide")
         self.wait_for(lambda: self.queued() == 1)
         narrow = self.start("build", CARGO_GLOBAL_SLOTS="1", MARK="narrow")
@@ -157,7 +182,7 @@ class CargoWrapperTest(unittest.TestCase):
     def test_heavy_builds_run_at_lower_priority(self):
         out, _ = self.start("check").communicate(timeout=5)
         direct = subprocess.run([str(self.tmp / "bin/cargo"), "check"], env=self.env, text=True, capture_output=True)
-        self.assertLess(int(out.split()[0]), int(direct.stdout.split()[0]))
+        self.assertEqual(int(out.split()[0]), int(direct.stdout.split()[0]) + 5)
 
     def test_run_frees_the_slot_while_the_program_runs(self):
         run = self.start("run", "--bin", "x", "--", "--flag", HOLD_BUILD="", CARGO_GLOBAL_SLOTS="1")

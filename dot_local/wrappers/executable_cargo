@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-# コンパイルが走る cargo を Mac 全体で同時 CARGO_GLOBAL_SLOTS 本（既定 3、0 で無制限）に絞り、
-# taskpolicy で優先度を下げる
+# コンパイルが走る cargo を Mac 全体で同時 CARGO_GLOBAL_SLOTS 本（既定 4、0 で無制限）に絞り、
+# nice で優先度を下げる
 # それ以外のサブコマンドは本物の cargo にそのまま渡す
 # 枠も待機の票も flock なので、ラッパーが SIGKILL で死んでもカーネルが解放する
 import contextlib
@@ -15,7 +15,7 @@ from pathlib import Path
 
 # nextest や build.rs が内側で cargo を呼ぶとき、枠を二重に取って詰まらないための印
 HELD = "CARGO_GLOBAL_SLOT_HELD"
-TASKPOLICY = "/usr/sbin/taskpolicy"
+NICE = "/usr/bin/nice"
 # shortcut: エイリアス（[alias]）や cargo-xxx の外部サブコマンドは軽い扱い、重いものが増えたらここに足す
 HEAVY = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench", "doc", "d",
          "nextest", "rustc", "rustdoc", "fix", "install", "package", "publish", "llvm-cov"}
@@ -71,18 +71,22 @@ def real_cargo():
 
 def slot_limit():
     try:
-        return max(int(os.environ.get("CARGO_GLOBAL_SLOTS", "3")), 0)
+        return max(int(os.environ.get("CARGO_GLOBAL_SLOTS", "4")), 0)
     except ValueError:
-        return 3
+        return 4
 
 
 def take_ticket(queue, limit):
     # 作成と flock の間に他の待機者が死んだ票と見誤らないよう、隠し名で flock してから票の名前に改名する
     fd = os.open(f"{queue}/.{os.getpid()}", os.O_RDWR | os.O_CREAT, 0o600)
-    fcntl.flock(fd, fcntl.LOCK_EX)
-    # 後続の待機者が、先着の待機者が狙う枠を知れるよう票の名前に枠数を入れる
-    path = f"{queue}/ticket-{time.time_ns():020d}-{os.getpid()}-{limit}"
-    os.rename(f"{queue}/.{os.getpid()}", path)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        # 後続の待機者が、先着の待機者が狙う枠を知れるよう票の名前に枠数を入れる
+        path = f"{queue}/ticket-{time.time_ns():020d}-{os.getpid()}-{limit}"
+        os.rename(f"{queue}/.{os.getpid()}", path)
+    except BaseException:
+        os.close(fd)
+        raise
     return fd, path
 
 
@@ -114,14 +118,27 @@ def claimed_slots(queue, mine):
 def acquire(limit):
     root = os.environ.get("CARGO_GLOBAL_SLOTS_DIR") or str(Path.home() / ".cache/cargo-global-slots")
     queue = f"{root}/queue"
+    fds = []
+    lock = None
     try:
-        os.makedirs(queue, exist_ok=True)
-        fds = [os.open(f"{root}/slot-{n}.lock", os.O_RDWR | os.O_CREAT, 0o600) for n in range(limit)]
-        ticket, path = take_ticket(queue, limit)
-    except OSError as error:
-        # 枠が使えなくても build は止めない
-        print(f"cargo: 枠のロックを用意できないため制限なしで実行します ({error})", file=sys.stderr)
-        return None
+        try:
+            os.makedirs(queue, exist_ok=True)
+            for n in range(limit):
+                fds.append(os.open(f"{root}/slot-{n}.lock", os.O_RDWR | os.O_CREAT, 0o600))
+            ticket, path = take_ticket(queue, limit)
+        except OSError as error:
+            # 枠が使えなくても build は止めない
+            print(f"cargo: 枠のロックを用意できないため制限なしで実行します ({error})", file=sys.stderr)
+            return None
+        lock = wait_for_slot(fds, queue, ticket, path, limit)
+        return lock
+    finally:
+        for fd in fds:
+            if fd != lock:
+                os.close(fd)
+
+
+def wait_for_slot(fds, queue, ticket, path, limit):
     announced = polled = False
     try:
         while True:
@@ -167,8 +184,8 @@ def run_in_slot(command, lock):
 
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, forward)
-    if os.access(TASKPOLICY, os.X_OK):
-        command = [TASKPOLICY, "-c", "utility", *command]
+    if os.access(NICE, os.X_OK):
+        command = [NICE, "-n", "5", *command]
     # lock は子に継承させない（sccache のデーモンなどが握り続けて枠が空かなくなるため）
     child = state["child"] = subprocess.Popen(command, env=os.environ | {HELD: "1"})
     pipe, keep = os.pipe()
