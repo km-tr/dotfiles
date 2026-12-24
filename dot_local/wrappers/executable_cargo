@@ -46,6 +46,20 @@ def subcommand_index(args, value_options=VALUE_OPTIONS):
     return None
 
 
+def leaves_target_in_workspace(args):
+    # -- 以降は cargo ではなく実行するプログラムの引数なので見ない
+    end = args.index("--") if "--" in args else len(args)
+    options = {arg.split("=", 1)[0] for arg in args[:end]}
+    if options & {"--help", "-h", "--version", "-V", "--target-dir"}:
+        return False
+    env = os.environ
+    if (env.get(HELD) == "1" or env.get("CARGO_ALLOW_WORKSPACE_TARGET_DIR") == "1"
+            or env.get("CARGO_TARGET_DIR") or env.get("CARGO_BUILD_TARGET_DIR")):
+        return False
+    root = Path(os.path.realpath(os.path.expanduser("~/orca/workspaces")))
+    return Path(os.path.realpath(os.getcwd())).is_relative_to(root)
+
+
 def fallback_cargo(here):
     # brew bundle のように mise や rustup の PATH が入っていない環境から呼ばれたときに、決まった場所を探す
     candidates = []
@@ -223,6 +237,12 @@ def main():
     real = real_cargo()
     limit = slot_limit()
     index = subcommand_index(args)
+    if index is not None and args[index] in HEAVY and leaves_target_in_workspace(args):
+        print("cargo: Orca worktree 内で CARGO_TARGET_DIR 未設定のまま実行すると、直下に 10 GiB 級の target/ が残るため"
+              "ブロックしました。\n"
+              "~/.agents/bin/cargo-output verify --evidence <log> -- <cmd> または reuse -- <cmd> を使ってください"
+              "（意図的に直下へ出す場合は CARGO_ALLOW_WORKSPACE_TARGET_DIR=1）", file=sys.stderr)
+        sys.exit(2)
     if index is None or args[index] not in HEAVY or limit == 0 or os.environ.get(HELD):
         os.execv(real, ["cargo", *args])
     lock = acquire(limit)

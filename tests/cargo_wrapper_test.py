@@ -40,7 +40,12 @@ class CargoWrapperTest(unittest.TestCase):
             "CARGO_GLOBAL_SLOTS_DIR": str(tmp / "slots"),
             "RELEASE": str(tmp / "release"),
             "HOLD_BUILD": "1",
+            # このリポジトリ自体が ~/orca/workspaces 配下にあっても、直下 target/ のガードに掛からないようにする
+            "HOME": str(tmp),
         }
+        for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_ALLOW_WORKSPACE_TARGET_DIR",
+                     "CARGO_GLOBAL_SLOT_HELD"):
+            self.env.pop(name, None)
         self.procs = []
         self.addCleanup(self.cleanup)
 
@@ -52,8 +57,8 @@ class CargoWrapperTest(unittest.TestCase):
             proc.communicate()
         subprocess.run(["rm", "-rf", str(self.tmp)])
 
-    def start(self, *args, **env):
-        proc = subprocess.Popen([str(WRAPPER), *args], env=self.env | env, text=True,
+    def start(self, *args, cwd=None, **env):
+        proc = subprocess.Popen([str(WRAPPER), *args], env=self.env | env, text=True, cwd=cwd,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.procs.append(proc)
         return proc
@@ -314,6 +319,46 @@ class CargoWrapperTest(unittest.TestCase):
         _, err = proc.communicate(timeout=5)
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("本物の cargo が見つかりません", err)
+
+    def run_in(self, cwd, *args, **env):
+        cwd.mkdir(parents=True, exist_ok=True)
+        proc = self.start(*args, cwd=cwd, HOLD_BUILD="", **env)
+        out, err = proc.communicate(timeout=5)
+        return proc.returncode, out, err
+
+    def test_blocks_builds_that_would_leave_target_in_a_workspace(self):
+        workspace = self.tmp / "orca/workspaces/repo/tree"
+        (self.tmp / "release").touch()
+        link = self.tmp / "link"
+        link.symlink_to(workspace)
+        for args, env in ((("build",), {}), (("+nightly", "check"), {}), (("run", "--", "--help"), {}),
+                          (("run", "--", "--target-dir", "x"), {}), (("build",), {"CARGO_GLOBAL_SLOTS": "0"})):
+            with self.subTest(args=args, env=env):
+                code, out, err = self.run_in(workspace, *args, **env)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("cargo-output", err)
+        self.assertEqual(self.run_in(link, "build")[0], 2)
+
+    def test_allows_workspace_builds_that_do_not_leave_target_or_opt_in(self):
+        workspace = self.tmp / "orca/workspaces/repo/tree"
+        for args, env in ((("build",), {"CARGO_TARGET_DIR": "/x"}), (("build",), {"CARGO_BUILD_TARGET_DIR": "/x"}),
+                          (("build", "--target-dir", "/x"), {}), (("build", "--target-dir=/x"), {}),
+                          (("build",), {"CARGO_ALLOW_WORKSPACE_TARGET_DIR": "1"}),
+                          (("build",), {"CARGO_GLOBAL_SLOT_HELD": "1"}),
+                          (("fmt",), {}), (("metadata",), {}), (("--version",), {}),
+                          (("build", "--help"), {}), (("build", "-h"), {}), (("nextest", "--version"), {}),
+                          (("nextest", "-V"), {})):
+            with self.subTest(args=args, env=env):
+                code, out, err = self.run_in(workspace, *args, **env)
+                self.assertEqual(code, 0, err)
+                self.assertIn(f"real:{' '.join(args)}", out)
+
+    def test_allows_builds_outside_workspaces(self):
+        for name in ("elsewhere", "orca/workspaces-old/repo"):
+            with self.subTest(name=name):
+                code, out, err = self.run_in(self.tmp / name, "build")
+                self.assertEqual(code, 0, err)
+                self.assertIn("real:build", out)
 
 
 if __name__ == "__main__":

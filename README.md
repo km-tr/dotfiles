@@ -134,6 +134,8 @@ ls -l ~/.claude/CLAUDE.md       # ai-config への symlink
 | Claude・Codex・Pi・Antigravity の設定を各 Mac で変えた値を ai-config に戻す | `settings-capture`（ai-config の `.agents/settings/` にあるキーだけを書き戻し、差分を見せて止まる。コミットと push は手で行う） |
 | ai-config の APM のスキルを更新する | `apmup`（`apm update`、スキルが消えていないかの確認、APM のファイルだけのコミット、push まで） |
 | 同時に走る cargo build の本数を変える | `CARGO_GLOBAL_SLOTS=2 cargo build`。既定はユーザーごとに 4 本（`~/.cargo/config.toml` の `jobs = 3` と合わせて 12 コア）で、枠待ちは先着順、別のユーザーとは枠を分け合わない（枠は各ユーザーの `~/.cache/cargo-global-slots` に置く）。0 なら無制限。build 系だけが枠に入り、`nice -n 5` で優先度が下がる。`run` と `test` はコンパイルの間だけ枠を持つ。`fmt` や `metadata` は待たない。起動済みのシェルやエージェントのセッションは、開き直すまでラッパーを通らない（ラッパーは `~/.local/wrappers/cargo`） |
+| Orca のワークツリーで cargo build する | `~/.agents/bin/cargo-output verify --evidence <log> -- <cmd>` か `~/.agents/bin/cargo-output reuse -- <cmd>`。`~/orca/workspaces` 配下で出力先を指定せずに build 系を実行すると、ワークツリー直下に `target/` が残るため、ラッパーが終了コード 2 で止める。`CARGO_TARGET_DIR`、`CARGO_BUILD_TARGET_DIR`、`--target-dir` のどれかで出力先を指定すれば通る。直下に出したいときは `CARGO_ALLOW_WORKSPACE_TARGET_DIR=1` を付ける |
+| sccache のキャッシュ上限を変える | 現在は 40 GiB。dotfiles の `private_Library/Application Support/Mozilla.sccache/config` にある `size`（バイト単位）を書き換え、`chezmoi apply` で反映する。起動中の sccache サーバーには再起動後に効く |
 | Brewfile の内容をまとめて入れる | `brew bundle --global` |
 | Brewfile の不足、ai-config と docs、symlink、plugin、LaunchAgent をまとめて揃える | `mise bootstrap --skip-dirty` |
 | ai-config・docs と業務のリポジトリを最新にする | `mise bootstrap repos update --skip-dirty` |
