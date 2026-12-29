@@ -34,6 +34,8 @@ fi
 
 (( $+commands[sheldon] )) && [[ "$COMPOSER_NO_INTERACTION" != "1" ]] && eval "$(sheldon source)"
 
+(( $+commands[starship] )) && [[ "$COMPOSER_NO_INTERACTION" != "1" ]] && eval "$(starship init zsh)"
+
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
 
 # mise activate は入れ子のシェルで PATH を組み直すので、その後に置く

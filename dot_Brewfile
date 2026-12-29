@@ -155,3 +155,5 @@ mas "Bitwarden", id: 1352778147
 brew "cmake"
 # Little helper to run CNCF's k3s in Docker
 brew "k3d"
+# Cross-shell prompt for astronauts
+brew "starship"
