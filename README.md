@@ -49,6 +49,13 @@ bootstrap の後に手で行うこと:
 - claude.ai の組織から配布される plugin は、claude.ai へのログインで入る
 - CUA Driver で GUI を操作するには、`cua-driver permissions grant` を実行し、アクセシビリティと画面収録を許可する。 [CUA Driver の権限設定](https://cua.ai/docs/cua-driver/reference/cli/serve-and-configure#cua-driver-permissions-grant)
 - Ego Lite を開き、初回の案内に沿って公式スキルと CLI の設定を済ませる。Chrome からの移行は、必要な場合だけ行う。 [Ego Lite の初回セットアップ](https://www.egolite.ai/document/en/docs/quick-start)
+- `fseventsd` など macOS システムサービスの暴走（CPU 150% 超またはメモリ 2 GiB 超が 10 分連続）を自動再起動させるため、Stim の runaway service helper を登録する。実行後、「システム設定 → 一般 → ログイン項目と機能拡張」で Stim Host を許可し、`stim service status` が `Runaway service helper: registered` になることを確かめる（外すときは `stim service uninstall --helper`）。
+
+  ```sh
+  stim service install --helper
+  stim service status
+  ```
+
 - MacBook で SSH 接続やバックグラウンド処理が途切れないように、AC 電源に接続している間だけ本体とディスクの自動スリープを無効にする。バッテリー駆動時はこれまでどおりスリープする。
 
   ```sh
