@@ -101,6 +101,34 @@ for src in "$ai"/launchd/*.plist; do
   launchctl print "gui/$uid/$label" >/dev/null 2>&1 || launchctl bootstrap "gui/$uid" "$dst"
 done
 
+# ai-config 管理の Orca bot 専用スキルを、この Mac に存在する bot フォルダへだけ symlink する
+if [ -d "$ai/.agents/bot-skills" ]; then
+  for bot_dir in "$ai"/.agents/bot-skills/*/; do
+    [ -d "$bot_dir" ] || continue
+    bot=$(basename "$bot_dir")
+    dst_bot="$HOME/.orca/bots/$bot"
+    [ -d "$dst_bot" ] || continue
+    mkdir -p "$dst_bot/skills"
+    for skill_dir in "$bot_dir"*/; do
+      [ -d "$skill_dir" ] || continue
+      skill=$(basename "$skill_dir")
+      src=${skill_dir%/}
+      dst="$dst_bot/skills/$skill"
+      if [ -L "$dst" ]; then
+        [ "$(readlink "$dst")" = "$src" ] || ln -sfn "$src" "$dst"
+      elif [ ! -e "$dst" ]; then
+        ln -s "$src" "$dst"
+      fi
+    done
+    for existing in "$dst_bot"/skills/*; do
+      [ -L "$existing" ] || continue
+      case "$(readlink "$existing")" in
+        "$ai/.agents/bot-skills/"*) [ -e "$existing" ] || rm -f "$existing" ;;
+      esac
+    done
+  done
+fi
+
 if [ "$(uname -s)" = Darwin ]; then
   computer_use="$ai/.agents/bin/setup-computer-use"
   if [ -x "$computer_use" ]; then
